@@ -75,6 +75,12 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     class Meta:
         ordering = ['nom', 'prenom']
+        constraints = [
+            # règle du groupe : un seul responsable RH en poste par hôtel (un ancien RH désactivé ne compte pas)
+            models.UniqueConstraint(fields=['hotel'], condition=models.Q(role=ROLE_HR, is_active=True),
+                                    name='un_seul_rh_actif_par_hotel',
+                                    violation_error_message='Un seul RH par hôtel : cet hôtel a déjà un responsable RH.'),
+        ]
 
     def __str__(self):
         return f'{self.prenom} {self.nom}'
@@ -140,3 +146,17 @@ class Notification(models.Model):
 
     def __str__(self):
         return self.message
+
+
+def active_hr(hotel_id, exclude_pk=None):
+    """Le responsable RH en poste dans cet hôtel. Règle du groupe : un seul par hôtel."""
+    if not hotel_id:
+        return None
+    qs = User.objects.filter(role=ROLE_HR, hotel_id=hotel_id, is_active=True)
+    if exclude_pk:
+        qs = qs.exclude(pk=exclude_pk)
+    return qs.first()
+
+
+def hr_taken_message(hotel, hr):
+    return f'Un seul RH par hôtel : {hotel} a déjà un responsable RH en poste ({hr.full_name}).'

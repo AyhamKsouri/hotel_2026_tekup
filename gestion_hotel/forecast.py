@@ -85,6 +85,9 @@ def forecast(hotel, days=30, today=None):
     week = out[:7]
     peak = max(out, key=lambda n: n['rate'])
     return {'nights': out, 'capacity': capacity, 'model': meta.get('model', ''),
+            'week_rooms': round(sum(n['forecast'] for n in week) / len(week)),
+            'month_rooms': round(sum(n['forecast'] for n in out) / len(out)),
+            'month_booked_rooms': round(sum(n['booked'] for n in out) / len(out)),
             'week_rate': round(sum(n['rate'] for n in week) / len(week)),
             'month_rate': round(sum(n['rate'] for n in out) / len(out)),
             'booked_rate': round(sum(n['booked_rate'] for n in out) / len(out)), 'peak': peak}

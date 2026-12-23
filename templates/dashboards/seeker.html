@@ -8,7 +8,7 @@
 <div class="row g-3">
   <div class="col-lg-7"><div class="card card-clean h-100"><div class="card-body">
     <div class="d-flex justify-content-between align-items-center mb-2"><h2 class="panel-title">Offres pour vous ({{ user.role_label|lower }})</h2><a class="small" href="{% url 'job_board' %}">Toutes les offres</a></div>
-    {% for o in matching %}<div class="task"><div class="who-line"><a href="{% url 'job_detail' o.pk %}">{{ o.title }}</a><div>{{ o.hotel.name }}, {{ o.hotel.city }} · {{ o.get_contract_type_display }}{% if o.salary_max %} · jusqu'à {{ o.salary_max|tnd:0 }}{% endif %}</div></div>
+    {% for o, m in matching %}<div class="task"><div class="who-line"><a href="{% url 'job_detail' o.pk %}">{{ o.title }}</a> {% include 'ia/_match.html' %}<div>{{ o.hotel.name }}, {{ o.hotel.city }} · {{ o.get_contract_type_display }}{% if o.salary_max %} · jusqu'à {{ o.salary_max|tnd:0 }}{% endif %}</div></div>
       <a class="btn btn-sm btn-outline-primary" href="{% url 'job_detail' o.pk %}">Postuler</a></div>
     {% empty %}<div class="empty"><i class="bi bi-briefcase"></i>Pas de nouvelle offre dans votre métier pour l'instant.</div>{% endfor %}
   </div></div></div>

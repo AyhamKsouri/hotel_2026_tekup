@@ -1,10 +1,56 @@
 # Grand Hôtel — Full review and redesign report
 
-*Branch `refonte-roles-ui` · 23/12/2026 · 149 automated tests passing*
+*Branch `refonte-roles-ui` · 23/12/2026 · 161 automated tests passing*
 
-This report has three parts, newest first. **Part 3** (just below): recruitment, hotel validation and machine
-learning. **Part 2**: HR role, editable hotels, busy-hotel screens, client website, kitchen, events and demo
+This report has four parts, newest first. **Part 4** (just below): AI pages for each decision-maker and candidate
+matching. **Part 3**: recruitment, hotel validation and machine learning. **Part 2**: HR role, editable hotels, busy-hotel screens, client website, kitchen, events and demo
 data. **Part 1** (further down): concept, roles, login, prices and the first redesign.
+
+---
+
+# Part 4 — AI pages and candidate matching
+
+The forecast only helps if it changes a decision. So every role that decides now has its own **Analyse IA** page in
+the sidebar:
+
+| Page | For | What it shows |
+|---|---|---|
+| Vue du groupe | Super-admin | Expected occupancy of every hotel, expected room revenue, suggested decisions sorted by urgency, automatic checks on hotels waiting for validation, the job market by trade |
+| Prévisions et conseils | Owner | 30-night forecast, price advice for busy or quiet periods, expected revenue, cleaners needed for 14 days, guests at risk of not showing up, RH candidates if the hotel has none |
+| Équipe et recrutement | HR (and owner) | Cleaners needed vs present each day, an opinion on every leave request, contracts to renew or not, best candidates for every open job ad |
+| Modèles et méthodes | All three | What computes each number, test errors, weights, rules and limits |
+
+**Candidate matching** gives every candidate a score from 0 to 100 for a job ad, explained criterion by
+criterion. The criteria:
+- **text similarity** between the ad and the profile (TF-IDF, scikit-learn);
+- **experience**;
+- **real distance** to the hotel;
+- **availability**;
+- **salary**;
+- **profile completeness**.
+
+The score appears on every application (columns sorted by score), in "recommended profiles" who haven't applied yet,
+in the candidate search, and to the candidate as "Votre compatibilité".
+
+The owner and HR pages are written for non-technical readers: the week in one sentence ("the hotel will be well filled: about 252 rooms of 300 each night"), then a **to-do list** where each item has its button (publish an ad, accept or refuse a leave request, change prices, call a guest), day tiles for cleaning staff, and candidates rated in words ("Excellent profile") with one reason sentence. Figures and rules sit behind "How are these tips calculated?". Each figure says where it comes from. The forecast is learned (XGBoost); matching and advice are transparent, adjustable
+rules. Details are in `ml/NOTES.md`, step 9.
+
+To make the demo realistic, `seed_demo` now books the coming 60 nights the way real hotels fill up, following the
+booking curve measured in the study, and gives a few guests a history of cancellations. Today's numbers (arrivals,
+departures, requests) are unchanged.
+
+**One HR per hotel is now a hard rule.** A database constraint allows at most one *active* HR per hotel, and every
+entry point explains it:
+- adding or editing an employee;
+- the super-admin's account form;
+- posting an HR job ad (also limited to one position);
+- applying, sending an offer and accepting it;
+- reactivating a former HR.
+
+When an HR is hired, the hotel's other HR ads close, open HR applications are refused, other HR offers are cancelled,
+and those candidates are notified.
+
+166 tests pass, 17 of them new for this part.
 
 ---
 

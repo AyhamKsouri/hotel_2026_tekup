@@ -11,6 +11,7 @@
   <h2>{{ col.label }} <span>{{ col.apps|length }}</span></h2>
   {% for a in col.apps %}{% with p=a.candidate.staff_profile %}<article class="pipe-card">
     <a class="person" href="{% url 'recruit_candidate' a.candidate_id %}"><span class="avatar role-{{ a.candidate.role }}">{{ a.candidate|initials }}</span><span><b>{{ a.candidate.full_name }}</b><small>{% if p.years_experience %}{{ p.years_experience }} ans d'exp.{% endif %}{% if p.city %} · {{ p.city }}{% endif %}</small></span></a>
+    {% if a.match %}<div class="pipe-match">{% include 'ia/_match.html' with m=a.match %}</div>{% endif %}
     {% if a.cover_letter %}<p class="small text-secondary mt-2 mb-0">« {{ a.cover_letter|truncatechars:110 }} »</p>{% endif %}
     {% if a.status == 'interview' and a.interview_at %}<p class="small mt-2 mb-0"><i class="bi bi-calendar-event"></i> {{ a.interview_at|date:"D j M H\hi" }}</p>{% endif %}
     <div class="pipe-actions">
@@ -22,4 +23,10 @@
   </article>{% endwith %}{% empty %}<p class="pipe-empty">—</p>{% endfor %}
 </section>{% endfor %}
 </div>
+{% if recommended %}<div class="card card-clean mt-3"><div class="card-body">
+  <h2 class="panel-title mb-1">Profils recommandés</h2>
+  <p class="small text-secondary mb-2">Des personnes qui cherchent ce métier et n'ont pas encore postulé, du meilleur au moins bon profil. Ouvrez une ligne pour voir pourquoi.</p>
+  {% for u, m in recommended %}<details class="cand-row cand-details"><summary><span class="flex-grow-1"><b>{{ u.full_name }}</b><span class="small text-secondary d-block">{{ u.staff_profile.headline|default:u.role_label }}{% if u.staff_profile.city %} · {{ u.staff_profile.city }}{% endif %}</span></span>{% include 'ia/_match.html' %}</summary>
+    {% include 'ia/_why.html' %}<div class="d-flex gap-2 mt-2"><a class="btn btn-sm btn-outline-secondary" href="{% url 'recruit_candidate' u.pk %}">Voir le profil</a><a class="btn btn-sm btn-success" href="{% url 'recruit_proposal_new' u.pk %}">Proposer le poste</a></div></details>{% endfor %}
+</div></div>{% endif %}
 {% endblock %}

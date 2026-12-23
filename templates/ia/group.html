@@ -1,0 +1,59 @@
+{% extends 'base.html' %}{% block title %}Analyse IA du groupe{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Analyse IA du groupe</h1><p>{{ rows|length }} hôtels publiés · prévisions, contrôles des hôtels à vérifier et marché de l'emploi · {{ today|date:"j F Y" }}</p></div>
+  <a class="btn btn-outline-secondary" href="{% url 'ai_models' %}"><i class="bi bi-diagram-3"></i>Modèles et méthodes</a>
+</div>
+{% if not ml_ready %}<div class="alert alert-warning">Le modèle de prévision n'est pas installé sur ce serveur (<code>pip install -r requirements-ml.txt</code>). Les contrôles et le matching restent disponibles.</div>{% endif %}
+<div class="metrics-row mb-3">
+  <div class="metric"><span>Occupation prévue, 7 nuits</span><b>{{ totals.week }} %</b><em>moyenne pondérée par chambre</em></div>
+  <div class="metric"><span>Occupation prévue, 30 nuits</span><b>{{ totals.month }} %</b><em>tous les hôtels publiés</em></div>
+  <div class="metric"><span>Hébergement attendu, 30 nuits</span><b>{{ totals.revenue|tnd:0 }}</b><em>dont {{ totals.booked|tnd:0 }} déjà réservés</em></div>
+  <div class="metric"><span>Emploi</span><b>{{ totals.positions }} postes</b><em>{{ totals.seekers }} demandeurs d'emploi inscrits</em></div>
+</div>
+<div class="ia-grid mb-3">
+  <div class="card card-clean"><div class="card-body">
+    <h2 class="panel-title mb-2">Décisions suggérées</h2>
+    <ul class="ia-decisions">{% for d in decisions %}<li class="{{ d.level }}"><i class="bi {{ d.icon }}"></i><span>{{ d.text }}</span>{% if d.url %}<a class="small" href="{% url d.url.0 d.url.1 %}">Voir</a>{% else %}<span></span>{% endif %}</li>
+    {% empty %}<li class="ok"><i class="bi bi-check2-circle"></i><span>Rien d'urgent : aucun hôtel à vérifier, pas de manque de personnel prévu.</span><span></span></li>{% endfor %}</ul>
+  </div></div>
+  <div class="card card-clean"><div class="card-body">
+    <h2 class="panel-title mb-2">Hôtels à vérifier : contrôles automatiques</h2>
+    {% for p in pending %}<div class="trust">
+      <div class="d-flex justify-content-between align-items-start gap-2"><div><b>{{ p.hotel.name }}</b><div class="small text-secondary">{{ p.hotel.city }} · {{ p.hotel.owner.full_name }} · {{ p.hotel.get_status_display|lower }}</div></div>
+        <span class="verdict {{ p.level }}">{{ p.score }} %</span></div>
+      <ul class="checks mt-2">{% for c in p.checks %}<li><i class="bi {% if c.ok %}bi-check-circle{% else %}bi-exclamation-circle{% endif %}"></i><span>{{ c.label }} <span class="text-secondary">· {{ c.detail }}</span></span></li>{% endfor %}</ul>
+      <a class="btn btn-sm btn-outline-secondary mt-2" href="{% url 'review_detail' p.hotel.pk %}">Examiner le dossier</a>
+    </div>{% empty %}<div class="empty"><i class="bi bi-patch-check"></i>Aucun hôtel en attente de vérification.</div>{% endfor %}
+    <p class="ia-note">Une aide à la vérification, pas une décision : description, photos, pièces, position en Tunisie et proche de la ville déclarée, nom unique, téléphone, ancienneté du compte.</p>
+  </div></div>
+</div>
+<div class="card card-clean mb-3"><div class="card-body pb-2"><h2 class="panel-title">Hôtels : prévision et signaux</h2></div>
+  <div class="table-responsive"><table class="table align-middle mb-0">
+    <thead><tr><th>Hôtel</th><th class="text-end">Chambres</th><th>Prévu 7 nuits</th><th class="text-end">Prévu 30 nuits</th><th class="text-end">Déjà réservé</th><th class="text-end">Hébergement attendu</th><th>Signal</th><th>Ménage au pic</th></tr></thead>
+    <tbody>{% for r in rows %}<tr>
+      <td><a class="fw-semibold text-decoration-none" href="{% url 'ai_owner_hotel' r.hotel.pk %}">{{ r.hotel.name }}</a><div class="small text-secondary">{{ r.hotel.city }}</div></td>
+      <td class="text-end num">{{ r.rooms }}</td>
+      <td><div class="d-flex align-items-center gap-2"><div class="bar flex-grow-1"><i style="width:{{ r.week }}%"></i></div><span class="small num">{{ r.week }} %</span></div></td>
+      <td class="text-end num">{{ r.month }} %</td><td class="text-end num">{{ r.booked }} %</td>
+      <td class="text-end num">{{ r.revenue.total|tnd:0 }}</td>
+      <td>{% if r.signal == 'high' %}<span class="status ok">Forte demande · {{ r.high_nights }} n.</span>{% elif r.signal == 'low' %}<span class="status warn">Demande faible · {{ r.low_nights }} n.</span>{% else %}<span class="status">Normale</span>{% endif %}</td>
+      <td>{% if r.gap %}<span class="status bad">{{ r.gap }} agent{{ r.gap|pluralize }} de moins</span>{% else %}<span class="status ok">Suffisant</span>{% endif %}</td>
+    </tr>{% empty %}<tr><td colspan="8"><div class="empty">Aucune prévision disponible.</div></td></tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+<div class="ia-grid">
+  <div class="card card-clean"><div class="card-body">
+    <h2 class="panel-title mb-2">Marché de l'emploi</h2>
+    <table class="table table-sm mb-0"><thead><tr><th>Métier</th><th class="text-end">Demandeurs</th><th class="text-end">Postes ouverts</th><th class="text-end">Offres</th></tr></thead>
+      <tbody>{% for r in market.rows %}<tr><td>{{ r.label }}</td><td class="text-end num">{{ r.seekers }}</td><td class="text-end num">{{ r.positions }}</td><td class="text-end num">{{ r.offers }}</td></tr>{% endfor %}</tbody></table>
+  </div></div>
+  <div class="card card-clean"><div class="card-body">
+    <h2 class="panel-title mb-2">Offres : meilleur candidat disponible</h2>
+    {% for h in market.offers %}<div class="cand-row"><div class="flex-grow-1"><b>{{ h.offer.title }}</b><div class="small text-secondary">{{ h.offer.hotel.name }} · {{ h.good }} candidat{{ h.good|pluralize }} compatible{{ h.good|pluralize }}{% if h.top %} · meilleur : {{ h.top.full_name }}{% endif %}</div></div>
+      <span class="match {% if h.best >= 75 %}match-strong{% elif h.best >= 55 %}match-good{% else %}match-weak{% endif %}">{{ h.best }} %</span></div>
+    {% empty %}<div class="empty">Aucune offre publiée.</div>{% endfor %}
+    <p class="ia-note">Score de compatibilité du meilleur demandeur d'emploi du métier (matching, voir Modèles et méthodes).</p>
+  </div></div>
+</div>
+{% endblock %}

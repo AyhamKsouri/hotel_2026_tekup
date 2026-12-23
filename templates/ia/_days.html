@@ -1,0 +1,6 @@
+<div class="day-tiles">{% for r in days %}<div class="day-tile {% if r.gap %}short{% else %}ok{% endif %}">
+  <span class="dt-date">{{ r.date|date:"D j b" }}</span>
+  {% if r.gap %}<b class="dt-main">{{ r.gap }}</b><span class="dt-label">agent{{ r.gap|pluralize }} en moins</span>
+  {% else %}<b class="dt-main"><i class="bi bi-check-lg" aria-hidden="true"></i></b><span class="dt-label">Équipe complète</span>{% endif %}
+  <span class="dt-foot">{{ r.present }} présent{{ r.present|pluralize }} pour {{ r.need }}</span>
+</div>{% endfor %}</div>

@@ -72,6 +72,10 @@ About 420 more clients exist (`…@mail.tn`) so the hotels look busy.
    a chef of the Royal (kitchen pages appear).
 10. **proprio@service.com** then **admin@admin.com**: the owner's `Vérification` tab (checklist, map,
     documents), then the super-administrator's `Hôtels à vérifier` → `Valider`.
+11. **AI pages** (sidebar section `Analyse IA`): **admin@admin.com** → `Vue du groupe` (suggested decisions for
+    the whole group); **leila@service.com** → `Prévisions et conseils` → Villa Sidi Bou Blue (price advice, guests
+    at risk); **rh.royal@service.com** → `Équipe et recrutement` (cleaners needed vs present, advice on leave
+    requests, best candidates per job ad). In any job ad, candidates now carry a match score.
 
 ## Extra accounts that exist only on Ayham's machine
 

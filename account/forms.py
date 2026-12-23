@@ -3,7 +3,8 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 
-from .models import ROLE_ADMIN, ROLE_CHOICES, ROLE_CLIENT, STAFF_ROLES, cin_validator
+from .models import (ROLE_ADMIN, ROLE_CHOICES, ROLE_CLIENT, ROLE_HR, STAFF_ROLES, active_hr, cin_validator,
+                     hr_taken_message)
 
 User = get_user_model()
 
@@ -155,6 +156,11 @@ class UserAdminForm(forms.ModelForm):
         data = super().clean()
         if data.get('role') in STAFF_ROLES and not data.get('hotel'):
             self.add_error('hotel', "Choisissez l'hôtel où travaille cet employé.")
+        hotel = data.get('hotel')
+        if data.get('role') == ROLE_HR and hotel and data.get('is_active', True):
+            other = active_hr(hotel.pk, exclude_pk=self.instance.pk)
+            if other:
+                self.add_error('role', hr_taken_message(hotel, other))
         pwd = data.get('password')
         if not self.instance.pk and not pwd:
             self.add_error('password', 'Mot de passe obligatoire.')

@@ -53,6 +53,7 @@ INSTALLED_APPS = [
     'gestion_repas',
     'gestion_equipments',
     'gestion_rh',
+    'gestion_ia',
 ]
 
 MIDDLEWARE = [

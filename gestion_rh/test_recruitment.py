@@ -5,6 +5,7 @@ from datetime import timedelta
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -247,3 +248,74 @@ class RecruitmentFlowTests(RecruitBase):
         slip = Payslip.objects.get(user=recep)
         self.assertEqual(self.client.get(reverse('rh_payslip_print', args=[slip.pk])).status_code, 200)  # paie gardée
         self.assertTrue(R.job_seekers().filter(pk=recep.pk).exists())
+
+
+class OneHrPerHotelTests(RecruitBase):
+    """Règle du groupe : un seul responsable RH en poste par hôtel, partout où un RH peut arriver."""
+
+    def test_the_database_refuses_a_second_active_hr(self):
+        from django.db import IntegrityError, transaction
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            make_user('rh2@service.com', '20000095', 'rh', self.hotel)
+        old = make_user('rh.old@service.com', '20000096', 'rh', self.hotel, is_active=False)   # ancien RH : permis
+        self.assertFalse(old.is_active)
+        make_user('rh.other@service.com', '20000097', 'rh', make_hotel(self.owner, 'Hôtel B'))  # autre hôtel : permis
+
+    def test_owner_cannot_add_a_second_hr_by_hand(self):
+        r = self.as_(self.owner).post(reverse('rh_employee_add'), {
+            'acc-prenom': 'Deux', 'acc-nom': 'RH', 'acc-cin': '20000098', 'acc-telephone': '+21650000001',
+            'acc-email': 'rh2@service.com', 'acc-role': 'rh', 'acc-hotel': self.hotel.pk, 'acc-password': 'Un-Mot2Passe!',
+            'ctr-position': 'RH', 'ctr-contract_type': 'cdi', 'ctr-start_date': timezone.localdate(),
+            'ctr-base_salary': '2000', 'ctr-weekly_hours': 40, 'ctr-annual_leave_days': 18})
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, 'Un seul RH par hôtel')
+        self.assertFalse(User.objects.filter(email='rh2@service.com').exists())
+
+    def test_superadmin_form_and_reactivation_follow_the_rule(self):
+        from account.forms import UserAdminForm
+        data = {'cin': '20000099', 'nom': 'X', 'prenom': 'Y', 'telephone': '+21650000002', 'email': 'rh3@service.com',
+                'role': 'rh', 'hotel': self.hotel.pk, 'is_active': True, 'password': 'Un-Mot2Passe!'}
+        form = UserAdminForm(data, admin=self.root)
+        self.assertFalse(form.is_valid())
+        self.assertIn('role', form.errors)
+        self.assertTrue(UserAdminForm({**data, 'is_active': False}, admin=self.root).is_valid())   # inactif : permis
+        old = make_user('rh.old@service.com', '20000100', 'rh', self.hotel, is_active=False)
+        self.as_(self.owner).post(reverse('rh_employee_toggle', args=[old.pk]))
+        old.refresh_from_db()
+        self.assertFalse(old.is_active)                                  # réactivation refusée
+
+    def test_no_hr_ad_once_the_post_is_filled(self):
+        c = self.as_(self.root)
+        r = c.post(reverse('recruit_offer_new'), {'hotel': self.hotel.pk, 'role': 'rh', 'title': 'RH',
+                                                  'description': 'x', 'contract_type': 'cdi', 'positions': 1,
+                                                  'status': 'open'})
+        self.assertContains(r, 'Un seul RH par hôtel')
+        other = make_hotel(self.owner, 'Hôtel C')
+        r = c.post(reverse('recruit_offer_new'), {'hotel': other.pk, 'role': 'rh', 'title': 'RH', 'description': 'x',
+                                                  'contract_type': 'cdi', 'positions': 2, 'status': 'open'})
+        self.assertContains(r, 'une annonce de RH n&#x27;a qu&#x27;un poste')
+        stale = self.offer(role='rh', title='RH ancien')                 # annonce restée ouverte
+        self.assertNotIn(stale, JobOffer.objects.visible())
+        self.assertFalse(R.can_apply(self.rh_seeker, stale)[0])
+
+    def test_hiring_an_hr_closes_the_post_for_everyone_else(self):
+        hotel = make_hotel(self.owner, 'Sans RH')
+        offer = JobOffer.objects.create(hotel=hotel, role='rh', title='Responsable RH', description='x',
+                                        created_by=self.owner)
+        other = make_user('rh.b@pro.tn', '50000093', 'rh')
+        app = R.apply(other, offer)
+        start = timezone.localdate() + timedelta(days=10)
+        mk = lambda who: JobProposal.objects.create(                     # noqa: E731
+            hotel=hotel, candidate=who, role='rh', position='RH', base_salary=2000, start_date=start,
+            expires_on=timezone.localdate() + timedelta(days=5), sent_by=self.owner)
+        first, second = mk(self.rh_seeker), mk(make_user('rh.c@pro.tn', '50000094', 'rh'))
+        R.accept(first)
+        second.refresh_from_db()
+        app.refresh_from_db()
+        offer.refresh_from_db()
+        self.assertEqual((second.status, app.status, offer.status),
+                         (JobProposal.CANCELLED, Application.REJECTED, JobOffer.FILLED))
+        self.assertTrue(Notification.objects.filter(user=other, message__contains='a été pourvu').exists())
+        with self.assertRaises(ValidationError):
+            R.send_proposal(JobProposal(hotel=hotel, candidate=other, role='rh', position='RH', base_salary=2000,
+                                        start_date=start, expires_on=start, sent_by=self.owner))

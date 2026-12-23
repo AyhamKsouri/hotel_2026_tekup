@@ -20,7 +20,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from account.crud import bootstrapify, paginate
-from account.models import ROLE_ADMIN, ROLE_HR, STAFF_ROLES, Notification
+from account.models import ROLE_ADMIN, ROLE_HR, STAFF_ROLES, Notification, active_hr, hr_taken_message
 from gestion_rooms.views import name_query, safe_next
 
 from .forms import ContractForm, EmployeeAccountForm, LeaveForm, MyLeaveForm, PayForm, PayslipForm
@@ -149,6 +149,9 @@ def employee_add(request):
             c = contract.save(commit=False)
             c.user = user
             c.save()
+            if user.role == ROLE_HR:
+                from .recruitment import close_hr_post
+                close_hr_post(user.hotel)
         messages.success(request, f'{user.full_name} a rejoint l\'équipe. Transmettez-lui son e-mail et son '
                                   'mot de passe provisoire.')
         return redirect('rh_employee', pk=user.pk)
@@ -166,6 +169,9 @@ def employee_edit(request, pk):
             c = contract.save(commit=False)
             c.user = user
             c.save()
+            if user.role == ROLE_HR and user.is_active:
+                from .recruitment import close_hr_post
+                close_hr_post(user.hotel)
         messages.success(request, 'Fiche enregistrée.')
         return redirect('rh_employee', pk=user.pk)
     return render(request, 'rh/employee_form.html', {
@@ -203,6 +209,10 @@ def employee_release(request, pk):
 def employee_toggle(request, pk):
     """Départ d'un employé : son compte est désactivé (jamais supprimé, la paie est conservée)."""
     user = _employee(request, pk)
+    other = active_hr(user.hotel_id, exclude_pk=user.pk) if user.role == ROLE_HR and not user.is_active else None
+    if other:
+        messages.error(request, hr_taken_message(user.hotel, other) + ' Mettez d\'abord fin à son poste.')
+        return redirect('rh_employee', pk=user.pk)
     user.is_active = not user.is_active
     user.save(update_fields=['is_active'])
     messages.success(request, f'{user.full_name} : compte {"réactivé" if user.is_active else "désactivé"}.')

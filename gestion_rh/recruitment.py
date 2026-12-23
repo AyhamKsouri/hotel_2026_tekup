@@ -12,7 +12,8 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
-from account.models import (OPERATIONS_ROLES, ROLE_ADMIN, ROLE_HR, STAFF_ROLES, Notification)
+from account.models import (OPERATIONS_ROLES, ROLE_ADMIN, ROLE_HR, STAFF_ROLES, Notification, active_hr,
+                            hr_taken_message)
 
 from .models import Application, Contract, Employment, JobOffer, JobProposal, StaffProfile
 
@@ -86,6 +87,8 @@ def can_apply(user, offer):
         return False, f'Cette offre s\'adresse à un profil « {offer.role_label} ».'
     if offer.status != JobOffer.OPEN or not offer.hotel.is_public:
         return False, 'Cette offre n\'est plus ouverte.'
+    if offer.role == ROLE_HR and active_hr(offer.hotel_id):
+        return False, 'Ce poste de RH est déjà pourvu : un seul RH par hôtel.'
     if offer.deadline and offer.deadline < timezone.localdate():
         return False, 'La date limite de candidature est passée.'
     if Application.objects.filter(offer=offer, candidate=user).exclude(status=Application.WITHDRAWN).exists():
@@ -138,6 +141,9 @@ def send_proposal(proposal):
     """Enregistre et envoie une proposition (validée par le formulaire)."""
     if proposal.candidate.hotel_id:
         raise ValidationError(f'{proposal.candidate.full_name} travaille déjà dans un hôtel.')
+    other = active_hr(proposal.hotel_id) if proposal.role == ROLE_HR else None
+    if other:
+        raise ValidationError(hr_taken_message(proposal.hotel, other))
     if JobProposal.objects.filter(candidate=proposal.candidate, hotel=proposal.hotel,
                                   status=JobProposal.PENDING).exists():
         raise ValidationError('Une proposition de cet hôtel attend déjà la réponse de ce candidat.')
@@ -171,6 +177,8 @@ def _accept(proposal):
         raise ValidationError('Vous travaillez déjà dans un hôtel.')
     if not p.hotel.is_public:
         raise ValidationError('Cet hôtel ne peut plus recruter pour le moment.')
+    if p.role == ROLE_HR and active_hr(p.hotel_id):
+        raise ValidationError('Ce poste de RH vient d\'être pourvu : un seul RH par hôtel.')
 
     user.role, user.hotel = p.role, p.hotel
     user.save(update_fields=['role', 'hotel'])
@@ -193,7 +201,27 @@ def _accept(proposal):
             offer.save(update_fields=['status'])
     notify([p.sent_by] if p.sent_by else recruiters_of(p.hotel, p.role),
            f'{user.full_name} a accepté le poste « {p.position} ». Il fait maintenant partie de l\'équipe.')
+    if p.role == ROLE_HR:
+        close_hr_post(p.hotel, keep=p)
     return user
+
+
+def close_hr_post(hotel, keep=None):
+    """Le poste de RH de cet hôtel est pourvu (un seul RH par hôtel) : ses annonces de RH se ferment, les
+    candidatures en cours sont refusées et les autres propositions de RH annulées ; les candidats sont prévenus."""
+    offers = JobOffer.objects.filter(hotel=hotel, role=ROLE_HR, status__in=(JobOffer.OPEN, JobOffer.DRAFT))
+    apps = Application.objects.filter(offer__hotel=hotel, offer__role=ROLE_HR, status__in=Application.OPEN_STATES)
+    proposals = JobProposal.objects.filter(hotel=hotel, role=ROLE_HR, status=JobProposal.PENDING)
+    if keep is not None:
+        proposals = proposals.exclude(pk=keep.pk)
+        apps = apps.exclude(pk=keep.application_id)
+    told = set(apps.values_list('candidate_id', flat=True)) | set(proposals.values_list('candidate_id', flat=True))
+    apps.update(status=Application.REJECTED)
+    proposals.update(status=JobProposal.CANCELLED, answered_at=timezone.now())
+    offers.update(status=JobOffer.FILLED)
+    if told:
+        notify(User.objects.filter(pk__in=told),
+               f'Le poste de responsable RH de {hotel.name} a été pourvu. Merci de votre intérêt.')
 
 
 def decline(proposal):

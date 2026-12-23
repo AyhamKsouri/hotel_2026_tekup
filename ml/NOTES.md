@@ -207,8 +207,97 @@ réservations enregistreront l'acompte et le canal.
 2. La capacité des deux hôtels du jeu de données est estimée, pas connue.
 3. Les données de démonstration (`seed_demo`) réservent peu au-delà de deux semaines. Les prévisions à 30 jours
    de la démonstration sont donc basses ; ce n'est pas le cas d'un vrai hôtel.
-4. Suite logique : relier la prévision au planning de l'équipe (combien de femmes de chambre pour la semaine
-   prochaine), puis à la tarification (idée C).
+4. Suite logique : relier la prévision au planning de l'équipe et à la tarification. **Fait à l'étape 9**, sous forme de
+   conseils ; une vraie tarification dynamique (idée C) demanderait encore des données sur la réaction aux prix.
+
+---
+
+## Étape 9. Les pages « Analyse IA » et le matching des candidats (`gestion_ia/`)
+
+La prévision n'est utile que si elle aide à décider. Elle est donc reprise dans trois pages, une par rôle qui décide,
+chacune dans la barre latérale, section **Analyse IA**. Chaque chiffre dit d'où il vient : **appris** (le modèle de
+prévision), **calculé** (matching) ou **règle** (seuils réglables dans `gestion_ia/insights.py`).
+
+| Page | Pour qui | Ce qu'elle montre |
+|------|----------|-------------------|
+| Vue du groupe (`/ia/groupe/`) | Super-administrateur | Occupation prévue de tous les hôtels (7 et 30 nuits, pondérée par chambre), chiffre d'affaires d'hébergement attendu, **décisions suggérées** triées par gravité, **contrôles automatiques** des hôtels à vérifier, marché de l'emploi (demandeurs et postes par métier, offres difficiles à pourvoir) |
+| Prévisions et conseils (`/ia/hotels/`) | Propriétaire (et super-administrateur) | Prévision sur 30 nuits, **conseils de prix** par période, hébergement attendu, besoin en agents de ménage sur 14 jours, **arrivées à risque**, profils RH recommandés si l'hôtel n'a pas de RH |
+| Équipe et recrutement (`/ia/equipe/`) | RH (et propriétaire) | Agents de ménage nécessaires et présents chaque jour, **avis sur chaque congé à valider**, contrats qui se terminent (renouveler ou non), **meilleurs candidats pour chaque offre** |
+| Modèles et méthodes (`/ia/modeles/`) | Les trois | Fiche du modèle (données, variables, erreur par horizon), poids du matching, règles et limites |
+
+Les pages du propriétaire et du RH sont écrites pour des lecteurs non techniques (`gestion_ia/advice.py`). On y trouve :
+- la semaine en une phrase ;
+- une liste « À faire » : chaque point a son bouton (publier une offre, accepter un congé, modifier les prix, appeler un client) ;
+- le ménage en tuiles jour par jour ;
+- des candidats notés en mots (« Excellent profil », de 1 à 5 points) avec une phrase d'explication.
+
+Les pourcentages et les règles sont regroupés sous « Comment ces conseils sont calculés ? ».
+
+### Matching candidats ↔ offres (`gestion_ia/matching.py`)
+
+Un score de 0 à 100, détaillé critère par critère, pour un candidat du même métier que l'offre :
+
+| Critère | Points | Calcul |
+|---------|--------|--------|
+| Compétences et expériences | 35 | Similarité **TF-IDF** (scikit-learn) entre l'offre (intitulé, description, profil recherché) et le profil (titre, compétences, langues, présentation, expériences). Le vocabulaire est appris sur toutes les offres et tous les profils, accents et mots vides retirés. Note pleine à partir d'une similarité cosinus de 0,30. Les mots communs les plus parlants sont affichés |
+| Années d'expérience | 20 | Rapportées à celles demandées dans l'offre (« 3 ans »), sinon à 5 ans |
+| Distance à l'hôtel | 15 | Distance réelle (formule de haversine) entre la ville du candidat et la position de l'hôtel ; pleine note sous 15 km, nulle à 150 km ; au moins 70 % si le candidat est prêt à déménager |
+| Disponibilité | 15 | Pleine note s'il est disponible à la prise de poste, −1/60 par jour de retard |
+| Salaire souhaité | 10 | Pleine note dans la fourchette ; au-dessus, la note baisse deux fois plus vite que l'écart |
+| Profil complet | 5 | Taux de remplissage du profil |
+
+Calibrage sur les données de démonstration : la similarité cosinus des meilleurs candidats va de 0,08 (chef de partie) à
+0,37 (RH). Le meilleur candidat de chaque offre obtient entre 66 et 96, ce qui sépare bien les profils.
+
+Où on le voit :
+- dans chaque offre (badge sur chaque candidature, colonnes triées par score, « Profils recommandés » qui n'ont pas postulé) ;
+- dans **Candidats** (« Classer pour une offre… ») ;
+- sur la page d'une offre pour le candidat (« Votre compatibilité », détail du score) ;
+- sur son tableau de bord (offres triées par compatibilité).
+
+**Ce n'est pas un modèle entraîné** : aucune donnée ne dit encore quelles embauches ont réussi. Quand l'application
+en aura (candidatures embauchées ou refusées, durée en poste), une régression logistique sur ces mêmes critères
+pourra apprendre les poids à la place des valeurs choisies ici.
+
+### Règles de décision (réglables)
+
+- **Prix** : forte demande au-dessus de 90 % prévu (augmenter de 10 à 15 %), demande faible sous 45 % (promotion). Les nuits consécutives sont regroupées en périodes.
+- **Ménage** : 15 chambres par agent et par jour (norme courante 13 à 16), un jour de repos par semaine, congés acceptés déduits.
+- **Congés** : « Équipe insuffisante » si l'effectif restant tombe sous le besoin, « Période chargée » si l'hôtel est prévu au-dessus de 80 % et qu'un tiers de l'équipe du même métier serait absent. Au-delà de 60 jours, pas d'avis.
+- **Arrivées à risque**, d'après l'étape 6 : les annulations passées sont le meilleur signal, puis le délai de réservation.
+  - Points : 10 de base ; +40 par absence sans prévenir ; +15 par annulation (30 au plus) ; +15 si la réservation a été faite plus de 60 jours avant ; +10 si elle n'est pas confirmée ; −15 pour un client fidèle.
+  - Seuils : risque moyen à partir de 35, élevé à partir de 55. Un seul signal ne suffit donc pas, sauf une absence.
+  - Affichage : une ligne par client.
+  - Sur la démonstration, 4 à 14 % des arrivées de la semaine sont signalées.
+- **Hôtels à vérifier** (8 contrôles) :
+  - description d'au moins 200 caractères ;
+  - au moins 5 photos et 2 pièces justificatives ;
+  - position en Tunisie, et à moins de 25 km de la ville déclarée ;
+  - nom unique, téléphone tunisien, compte du propriétaire de plus d'un jour.
+
+  Un score sur 100 aide le super-administrateur ; il ne décide pas à sa place.
+
+### Données de démonstration rendues réalistes (`seed_demo`)
+
+Les réservations de démonstration s'arrêtaient vers deux semaines : la prévision paraissait basse partout.
+
+`future_stays()` simule maintenant le remplissage de chaque chambre sur 60 jours, au taux de l'hôtel. Il ne garde que la
+part déjà réservée selon la courbe de l'étape 3 : 91 % à 7 jours, 87 % à 14, 80 % à 30, 67 % à 60.
+
+`guest_history()` donne à environ 4 % des clients de la semaine des annulations ou absences passées.
+
+Les deux fonctions ont leur propre générateur aléatoire : les chiffres du jour (arrivées, départs, demandes) ne changent pas.
+
+Prévisions obtenues :
+
+| Hôtel | 7 prochaines nuits | 30 prochaines nuits | Déjà réservé |
+|---|---|---|---|
+| Royal Hammamet Resort | 84 % | 81 % | 73 % |
+| Ksar Tozeur Oasis | 76 % | 67 % | 56 % |
+| Tabarka Corail & Pins | 71 % | 58 % | 46 % |
+
+Tests : `gestion_ia/tests.py` (classement, critères, métier différent, recommandations, périodes, effectif, avis de
+congé, risque, contrôles, chiffre d'affaires, accès par rôle, barre latérale, badges dans le recrutement).
 
 ---
 

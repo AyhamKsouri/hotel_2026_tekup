@@ -1,0 +1,45 @@
+{% extends 'base.html' %}{% block title %}Modèles et méthodes{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Modèles et méthodes</h1><p>Ce qui calcule chaque chiffre des pages « Analyse IA », et ses limites. Étude complète : <code>ml/NOTES.md</code>.</p></div></div>
+<div class="ia-grid">
+  <div class="card card-clean"><div class="card-body">
+    <h2 class="panel-title mb-2">Prévision d'occupation · modèle appris</h2>
+    {% if card.forecast %}{% with f=card.forecast %}
+    <dl class="facts-list"><dt>Modèle</dt><dd>{{ f.model }} (gradient boosting), comparé à Random Forest, Prophet, la méthode habituelle des hôtels et « l'an dernier »</dd>
+      <dt>Appris sur</dt><dd>{{ f.trained_on }}</dd>
+      <dt>Variables</dt><dd>part des chambres déjà réservées, jours restants avant la nuit, jour de la semaine, mois, saison, week-end</dd>
+      <dt>Testé sur</dt><dd>{{ f.test_period }}, jamais vu à l'entraînement</dd>
+      <dt>Fichier</dt><dd>{{ f.size_kb }} Ko, entraîné le {{ f.created|slice:":10" }}</dd></dl>
+    <h3 class="small fw-semibold mt-3 mb-2">Erreur moyenne selon l'horizon</h3>
+    <table class="table table-sm mb-0"><thead><tr><th>Jours avant la nuit</th><th class="text-end">Erreur (MAPE)</th></tr></thead><tbody>
+      {% for h, v in card.errors %}<tr><td>{{ h }}</td><td class="text-end num">{{ v }} %</td></tr>{% endfor %}</tbody></table>
+    {% endwith %}{% else %}<div class="alert alert-warning mb-0">Modèle non installé sur ce serveur : <code>pip install -r requirements-ml.txt</code>.</div>{% endif %}
+  </div></div>
+  <div class="card card-clean"><div class="card-body">
+    <h2 class="panel-title mb-2">Matching candidats ↔ offres · score expliqué</h2>
+    <table class="table table-sm"><thead><tr><th>Critère</th><th class="text-end">Points</th></tr></thead><tbody>
+      {% for key, label, weight in card.criteria %}<tr><td>{{ label }}</td><td class="text-end num">{{ weight }}</td></tr>{% endfor %}</tbody></table>
+    <p class="small mb-2">Le texte de l'offre et celui du profil sont comparés par TF-IDF (scikit-learn) : les mots rares et précis (« check-in », « pâtisserie », « allemand ») comptent plus que les mots courants. La note est pleine à partir d'une similarité de {{ card.text_full_at }}.</p>
+    <p class="small mb-0 text-secondary">Pas un modèle entraîné : il faudrait des embauches réussies pour apprendre les poids. Le métier doit correspondre ; le recruteur décide.</p>
+  </div></div>
+  <div class="card card-clean"><div class="card-body">
+    <h2 class="panel-title mb-2">Règles de décision · réglables</h2>
+    <ul class="small mb-0 ps-3">
+      <li><b>Prix</b> : forte demande au-dessus de {{ card.high }} % prévu (augmenter de 10 à 15 %), demande faible sous {{ card.low }} % (promotion).</li>
+      <li><b>Ménage</b> : {{ card.rooms_per_cleaner }} chambres par agent et par jour, un jour de repos par semaine, congés acceptés déduits.</li>
+      <li><b>Congés</b> : avis « Période chargée » si l'hôtel est prévu au-dessus de {{ card.busy }} % et qu'un tiers de l'équipe serait absent ; « Équipe insuffisante » si l'effectif tombe sous le besoin.</li>
+      <li><b>Arrivées à risque</b> : absences et annulations passées du client, réservation faite plus de 60 jours avant, demande non confirmée ; risque élevé à partir de {{ card.risk_high }}, moyen à partir de {{ card.risk_medium }}.</li>
+      <li><b>Hôtels à vérifier</b> : description, photos, pièces, position en Tunisie et proche de la ville déclarée, nom unique, téléphone, ancienneté du compte.</li>
+    </ul>
+  </div></div>
+  <div class="card card-clean"><div class="card-body">
+    <h2 class="panel-title mb-2">Limites</h2>
+    <ul class="small mb-0 ps-3">
+      <li>Le modèle a appris sur deux hôtels portugais (2015–2017) ; il faut le réentraîner sur chaque hôtel après un an de réservations (<code>ml/05_app_model.py</code>).</li>
+      <li>La prévision ne connaît ni les événements locaux ni les prix des concurrents.</li>
+      <li>La prédiction des annulations n'est pas utilisée : trop faible avec les informations que l'application enregistre (AUC 0,70).</li>
+      <li>Toutes ces pages conseillent ; aucune ne décide à la place du propriétaire, du RH ou du super-administrateur.</li>
+    </ul>
+  </div></div>
+</div>
+{% endblock %}

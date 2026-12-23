@@ -1,0 +1,31 @@
+{% extends 'base.html' %}{% block title %}Votre équipe{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Votre équipe, les prochains jours</h1><p>{{ hotel.name }}, {{ today|date:"l j F" }}. Des conseils pour décider, à partir des réservations de l'hôtel.</p></div>
+  {% if user.role == 'admin' %}<a class="btn btn-outline-secondary" href="{% url 'ai_owner_hotel' hotel.pk %}"><i class="bi bi-building"></i>Conseils pour l'hôtel</a>{% endif %}
+</div>
+{% if hotels|length > 1 %}<nav class="tabs" aria-label="Hôtels">{% for h in hotels %}<a class="tab{% if h.pk == hotel.pk %} on{% endif %}" href="{% url 'ai_hr_hotel' h.pk %}">{{ h.name }}</a>{% endfor %}</nav>{% endif %}
+{% if week_sentence %}<div class="week-card"><p class="week-main">{{ week_sentence }}</p>{% if staff_sentence %}<p class="week-sub">{{ staff_sentence }}</p>{% endif %}</div>
+{% elif not ml_ready %}<div class="alert alert-warning">Les estimations de remplissage ne sont pas disponibles sur ce serveur. Le classement des candidats fonctionne.</div>{% endif %}
+{% include 'ia/_todo.html' %}
+{% if staff %}<section class="card card-clean mb-3"><div class="card-body">
+  <h2 class="panel-title">Ménage, jour par jour</h2>
+  <p class="section-help">Combien d'agents de ménage il faudra chaque jour pour entretenir les chambres occupées. Vous en avez {{ staff.team }} dans l'équipe.</p>
+  {% include 'ia/_days.html' with days=staff.days %}
+</div></section>{% endif %}
+<section class="card card-clean mb-3"><div class="card-body">
+  <h2 class="panel-title">Vos offres d'emploi : les meilleurs candidats</h2>
+  <p class="section-help">Du meilleur au moins bon profil, parmi ceux qui ont postulé et ceux qui cherchent ce métier.</p>
+  {% for o in offers %}<div class="offer-block">
+    <div class="offer-head"><h3><a href="{% url 'recruit_offer' o.offer.pk %}">{{ o.offer.title }}</a></h3><span>{{ o.offer.positions }} poste{{ o.offer.positions|pluralize }} à pourvoir, {{ o.n_apps }} candidature{{ o.n_apps|pluralize }} en cours</span></div>
+    <ul class="people">{% for p in o.people %}<li>
+      <div class="person-main"><a href="{% url 'recruit_candidate' p.user.pk %}">{{ p.user.full_name }}</a>
+        <span class="person-rate">{% include 'ia/_rating.html' with m=p.m %}{{ p.m.word }}</span>
+        {% if p.m.reason_text %}<span class="person-why">{{ p.m.reason_text }}</span>{% endif %}</div>
+      <span class="tag{% if not p.app %} tag-new{% endif %}">{% if p.app %}A postulé{% else %}N'a pas encore postulé{% endif %}</span>
+      <div class="person-actions">{% if p.app %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'recruit_offer' o.offer.pk %}">Voir sa candidature</a>{% else %}<a class="btn btn-sm btn-outline-primary" href="{% url 'recruit_proposal_new' p.user.pk %}">Proposer le poste</a>{% endif %}</div>
+    </li>{% empty %}<li class="text-secondary">Personne pour l'instant.</li>{% endfor %}</ul>
+  </div>{% empty %}<div class="empty"><i class="bi bi-briefcase"></i>Aucune offre publiée. <a href="{% url 'recruit_offer_new' %}">Publier une offre</a></div>{% endfor %}
+</div></section>
+{% include 'ia/_how.html' with page='hr' %}
+{% endblock %}

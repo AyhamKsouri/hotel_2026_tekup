@@ -18,6 +18,8 @@
       {% if offer.start_date %}<dt>Prise de poste</dt><dd>{{ offer.start_date|date:"j F Y" }}</dd>{% endif %}
       {% if offer.deadline %}<dt>Date limite</dt><dd>{{ offer.deadline|date:"j F Y" }}</dd>{% endif %}
     </dl>
+    {% if fit %}<div class="fit"><div class="d-flex justify-content-between align-items-center gap-2"><b>Votre compatibilité</b>{% include 'ia/_match.html' with m=fit %}</div>
+      <details class="mt-1"><summary class="small">Pourquoi ce score ?</summary>{% include 'ia/_why.html' with m=fit %}</details></div>{% endif %}
     {% if managing %}<a class="btn btn-outline-secondary w-100" href="{% url 'recruit_offer' offer.pk %}">Voir les candidatures</a>
     {% elif can_apply %}<form method="post">{% csrf_token %}
       <label class="form-label" for="{{ form.cover_letter.id_for_label }}">Votre message (facultatif)</label>{{ form.cover_letter }}

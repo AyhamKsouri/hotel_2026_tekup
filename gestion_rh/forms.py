@@ -3,7 +3,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 
-from account.models import ROLE_CHOICES
+from account.models import ROLE_CHOICES, ROLE_HR, active_hr, hr_taken_message
 from gestion_rooms.forms import DateInput
 
 from .models import Contract, Leave, Payslip
@@ -40,6 +40,11 @@ class EmployeeAccountForm(forms.ModelForm):
 
     def clean(self):
         data = super().clean()
+        role, hotel = data.get('role'), data.get('hotel')
+        if role == ROLE_HR and hotel and (self.instance.is_active or not self.instance.pk):
+            other = active_hr(hotel.pk, exclude_pk=self.instance.pk)
+            if other:
+                self.add_error('role', hr_taken_message(hotel, other))
         pwd = data.get('password')
         if not self.instance.pk and not pwd:
             self.add_error('password', 'Donnez un mot de passe provisoire.')

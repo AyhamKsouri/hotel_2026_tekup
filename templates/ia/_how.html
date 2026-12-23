@@ -1,0 +1,11 @@
+<details class="how"><summary><i class="bi bi-question-circle" aria-hidden="true"></i>Comment ces conseils sont calculés ?</summary>
+  <ul>
+    <li>Le nombre de chambres occupées est estimé à partir des réservations déjà faites. Le programme a appris sur près de 120 000 vraies réservations d'hôtels : une semaine à l'avance, il se trompe en moyenne de 2 à 3 chambres sur 100.</li>
+    {% if page == 'hr' %}<li>Un agent de ménage entretient environ {{ per_cleaner }} chambres par jour et travaille 6 jours sur 7. Les congés déjà acceptés sont déduits.</li>
+    <li>Les candidats sont classés selon leur expérience, la distance entre chez eux et l'hôtel, leur date de disponibilité, le salaire demandé, et les mots communs entre leur profil et l'offre.</li>
+    {% else %}<li>Prix : quand plus de 90 chambres sur 100 sont occupées, la demande dépasse l'offre ; sous 45 sur 100, des chambres resteront vides.</li>
+    <li>Clients à appeler : ceux qui ont déjà annulé ou ne sont pas venus, surtout s'ils ont réservé très tôt ou n'ont pas confirmé.</li>
+    <li>Agents de ménage : environ {{ per_cleaner }} chambres par agent et par jour, un jour de repos par semaine.</li>{% endif %}
+    <li>Ce sont des conseils : la décision reste la vôtre. <a href="{% url 'ai_models' %}">Détails techniques</a></li>
+  </ul>
+</details>

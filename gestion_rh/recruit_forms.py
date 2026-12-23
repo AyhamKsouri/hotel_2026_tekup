@@ -4,7 +4,7 @@ from django import forms
 from django.forms import inlineformset_factory
 from django.utils import timezone
 
-from account.models import ROLE_CHOICES
+from account.models import ROLE_CHOICES, ROLE_HR, active_hr, hr_taken_message
 from account.storage import validate_private_doc
 from gestion_hotel.hotel_forms import validate_image_size
 from gestion_rooms.forms import DateInput, DateTimeInput
@@ -71,6 +71,18 @@ class JobOfferForm(forms.ModelForm):
         roles = recruitable_roles(recruiter)
         self.fields['role'] = forms.ChoiceField(label='Métier', choices=[c for c in ROLE_CHOICES if c[0] in roles])
         self.fields['status'].choices = [c for c in JobOffer.STATUS_CHOICES if c[0] != JobOffer.FILLED]
+
+    def clean(self):
+        data = super().clean()
+        status = data.get('status') or self.instance.status
+        if data.get('role') == ROLE_HR and status in (JobOffer.OPEN, JobOffer.DRAFT):
+            hotel = data.get('hotel')
+            other = active_hr(hotel.pk) if hotel else None
+            if other:
+                self.add_error('role', hr_taken_message(hotel, other))
+            if (data.get('positions') or 1) > 1:
+                self.add_error('positions', 'Un seul RH par hôtel : une annonce de RH n\'a qu\'un poste.')
+        return data
 
     def clean_deadline(self):
         d = self.cleaned_data.get('deadline')

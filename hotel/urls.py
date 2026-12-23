@@ -11,6 +11,7 @@ urlpatterns = [
     path('hotels/', include('gestion_hotel.hotel_urls')),
     path('repas/', include('gestion_repas.urls')),
     path('', include('gestion_rh.urls')),
+    path('', include('gestion_ia.urls')),
 ]
 
 if settings.DEBUG:

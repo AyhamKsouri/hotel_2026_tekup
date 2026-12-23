@@ -1,0 +1,1 @@
+<ul class="why">{% for p in m.parts %}<li><span>{{ p.label }}</span><span class="bar" aria-hidden="true"><i style="width:{% widthratio p.points p.max 100 %}%"></i></span><span class="text-secondary">{{ p.detail }}</span></li>{% endfor %}</ul>

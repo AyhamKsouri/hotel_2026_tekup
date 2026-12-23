@@ -16,7 +16,7 @@ que **son** hôtel. Le propriétaire (administrateur) configure ses hôtels et s
 |---|---|---|
 | Super-administrateur | Tout le groupe | Vérifie et valide les hôtels proposés par les propriétaires (`Hôtels à vérifier`), voit tous les hôtels et tous les comptes (`createsuperuser`) |
 | Administrateur (propriétaire) | **Ses** hôtels | S'inscrit lui-même, crée ses hôtels (photos, position, pièces justificatives) et les envoie en vérification ; une fois validés : chambres, prix, formules, événements ; **recrute son RH** ; suit occupation, prévision et encaissements |
-| Ressources humaines (RH) | **Son** hôtel | **Recrute** réception, cuisine et ménage (offres d'emploi, candidatures, propositions) ; contrats, paie du mois (CNSS 9,18 %), congés, fins de contrat |
+| Ressources humaines (RH) | **Son** hôtel (un seul RH par hôtel) | **Recrute** réception, cuisine et ménage (offres d'emploi, candidatures, propositions) ; contrats, paie du mois (CNSS 9,18 %), congés, fins de contrat |
 | Réceptionniste | **Son** hôtel | Demandes, réservations, check-in / check-out, clients, factures, calendrier, ménage |
 | Chef cuisinier | **Son** hôtel | Menu de la semaine (grille), menu du jour, stock (− / +), liste de courses |
 | Agent de nettoyage | **Son** hôtel | Chambres à nettoyer, chambre nettoyée, rappels |
@@ -147,6 +147,15 @@ Règles :
 - **Prévision d'occupation par apprentissage automatique** : sur la fiche de chaque hôtel (30 prochaines
   nuits) et sur le tableau de bord du propriétaire. Étude complète dans `ml/NOTES.md` ; bibliothèques
   facultatives : `pip install -r requirements-ml.txt`.
+- **Analyse IA** (section de la barre latérale), une page par rôle qui décide :
+  - le super-administrateur voit le groupe : prévisions, décisions suggérées, contrôles automatiques des hôtels à vérifier, marché de l'emploi ;
+  - le propriétaire voit ses hôtels : conseils de prix, chiffre d'affaires attendu, effectif de ménage, arrivées à risque ;
+  - le RH voit son équipe : besoin en personnel, avis sur chaque congé, contrats à renouveler, meilleurs candidats.
+- **Matching candidats ↔ offres** : chaque candidat reçoit un score de 0 à 100, expliqué. Il combine :
+  - une similarité TF-IDF des textes ;
+  - l'expérience, la distance à l'hôtel, la disponibilité, le salaire.
+
+  Le score apparaît dans les candidatures, la recherche de candidats et l'espace du demandeur d'emploi.
 - Le rapport complet de la refonte (logique, rôles, interface) est dans `docs/RAPPORT_REFONTE.md`.
 
 ## Personnalisation
@@ -165,6 +174,7 @@ Bootstrap 5 et Bootstrap Icons sont inclus en local.
 | `gestion_repas/` | Menus (jour, semaine), stock de la cuisine, liste de courses |
 | `gestion_rh/` | Ressources humaines : contrats, fiches de paie, congés, « Mon espace », recrutement (`recruitment.py`, `recruit_views.py`) |
 | `ml/` | Étude d'apprentissage automatique (prévision d'occupation) : scripts, rapports, modèle livré |
+| `gestion_ia/` | Pages « Analyse IA » (groupe, propriétaire, RH, modèles), conseils (`insights.py`), matching (`matching.py`) |
 | `demo/photos/` | Photos de démonstration (licences libres) utilisées par `seed_demo` |
 | `gestion_equipments/` | Stock d'équipements (à venir) |
 | `templates/`, `static/` | Gabarits HTML et ressources |

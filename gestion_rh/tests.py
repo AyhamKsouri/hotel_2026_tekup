@@ -77,7 +77,12 @@ class ScopeTests(HrBase):
         self.assertFalse(User.objects.filter(email='nadia@service.com').exists())
 
     def test_owner_appoints_the_rh_and_another_owner_cannot_touch_his_staff(self):
+        # un seul RH par hôtel : refusé tant que le RH actuel est en poste
         r = self.as_(self.owner).post(reverse('rh_employee_add'), self.account(**{'acc-role': 'rh'}))
+        self.assertContains(r, 'Un seul RH par hôtel')
+        self.rh.is_active = False
+        self.rh.save()
+        r = self.client.post(reverse('rh_employee_add'), self.account(**{'acc-role': 'rh'}))
         self.assertEqual(r.status_code, 302)
         self.assertEqual(User.objects.get(email='nadia@service.com').role, 'rh')
         self.assertEqual(self.as_(self.other).get(reverse('rh_employee', args=[self.recep.pk])).status_code, 404)

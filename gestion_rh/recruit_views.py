@@ -104,8 +104,13 @@ def job_detail(request, pk):
             else:
                 messages.success(request, 'Candidature envoyée. Vous serez prévenu de chaque étape.')
                 return redirect('my_applications')
+    fit = None
+    if request.user.is_authenticated and request.user.is_hotel_staff and request.user.role == offer.role \
+            and not managing:
+        from gestion_ia.matching import match
+        fit = match(request.user, offer)
     return render(request, 'recruit/job_detail.html', {
-        'offer': offer, 'can_apply': ok, 'why': why, 'form': bootstrapify(form), 'managing': managing,
+        'offer': offer, 'can_apply': ok, 'why': why, 'form': bootstrapify(form), 'managing': managing, 'fit': fit,
         'others': JobOffer.objects.visible().filter(hotel=offer.hotel).exclude(pk=offer.pk)[:4]})
 
 
@@ -237,11 +242,18 @@ PIPELINE = [(Application.APPLIED, 'Reçues'), (Application.SHORTLISTED, 'Présé
 
 @recruiter_required
 def offer_detail(request, pk):
+    from gestion_ia.matching import rank_candidates, recommended_for
     offer = _my_offer(request, pk)
-    apps = offer.applications.exclude(status=Application.WITHDRAWN).select_related('candidate',
-                                                                                    'candidate__staff_profile')
-    columns = [{'key': k, 'label': label, 'apps': [a for a in apps if a.status == k]} for k, label in PIPELINE]
-    return render(request, 'recruit/offer_detail.html', {'offer': offer, 'columns': columns,
+    apps = list(offer.applications.exclude(status=Application.WITHDRAWN).select_related('candidate',
+                                                                                         'candidate__staff_profile'))
+    scores = {u.pk: m for u, m in rank_candidates(offer, [a.candidate for a in apps])}
+    for a in apps:
+        a.match = scores.get(a.candidate_id)
+    by_score = lambda a: -(a.match.score if a.match else 0)          # noqa: E731
+    columns = [{'key': k, 'label': label, 'apps': sorted((a for a in apps if a.status == k), key=by_score)}
+               for k, label in PIPELINE]
+    recommended = recommended_for(offer, 5) if offer.status == JobOffer.OPEN else []
+    return render(request, 'recruit/offer_detail.html', {'offer': offer, 'columns': columns, 'recommended': recommended,
                                                          'interview_form': InterviewForm(), 'total': len(apps)})
 
 
@@ -292,10 +304,21 @@ def talent(request):
     if available == '1':
         qs = qs.filter(Q(staff_profile__available_from__isnull=True)
                        | Q(staff_profile__available_from__lte=timezone.localdate()))
+    # classement par compatibilité avec une de mes offres (matching, gestion_ia/matching.py)
+    my_offers = list(JobOffer.objects.visible().filter(hotel__in=R.recruiter_hotels(request.user), role__in=roles)
+                     .select_related('hotel').order_by('title'))
+    sel = next((o for o in my_offers if str(o.pk) == request.GET.get('offre', '')), None)
+    if sel:
+        from gestion_ia.matching import rank_candidates
+        ranked = rank_candidates(sel, qs.filter(role=sel.role))
+        for u, m in ranked:
+            u.match = m
+        qs = [u for u, _ in ranked]
     page, page_query = paginate(request, qs, 18)
     return render(request, 'recruit/talent.html', {
         'page': page, 'page_query': page_query, 'role': role, 'city': city, 'q': q, 'exp': exp,
-        'available': available, 'roles': [(r, ROLE_LABELS[r]) for r in roles], 'today': timezone.localdate()})
+        'available': available, 'roles': [(r, ROLE_LABELS[r]) for r in roles], 'today': timezone.localdate(),
+        'my_offers': my_offers, 'sel': sel})
 
 
 def _candidate(request, pk):
@@ -372,8 +395,9 @@ def seeker_dashboard(request):
     profile = R.profile_of(user)
     proposals = JobProposal.objects.filter(candidate=user, status=JobProposal.PENDING).select_related('hotel')
     apps = Application.objects.filter(candidate=user).select_related('offer__hotel').order_by('-updated_at')[:6]
-    matching = (JobOffer.objects.visible().filter(role=user.role).select_related('hotel')
-                .exclude(applications__candidate=user)[:6])
+    from gestion_ia.matching import rank_offers
+    matching = rank_offers(user, list(JobOffer.objects.visible().filter(role=user.role).select_related('hotel')
+                                      .exclude(applications__candidate=user)))[:6]
     return render(request, 'dashboards/seeker.html', {
         'profile': profile, 'proposals': proposals, 'apps': apps, 'matching': matching,
         'notes': list(user.notifications.filter(is_read=False)[:6]),

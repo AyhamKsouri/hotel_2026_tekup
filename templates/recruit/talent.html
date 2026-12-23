@@ -8,12 +8,13 @@
   <input type="text" class="form-control w-auto" name="ville" value="{{ city }}" placeholder="Ville" aria-label="Ville">
   <select class="form-select w-auto" name="exp" aria-label="Expérience" onchange="this.form.submit()"><option value="">Toute expérience</option>{% for n in "1235" %}<option value="{{ n }}" {% if n == exp %}selected{% endif %}>{{ n }} an{{ n|pluralize }} et plus</option>{% endfor %}<option value="10" {% if exp == '10' %}selected{% endif %}>10 ans et plus</option></select>
   <label class="small d-flex align-items-center gap-2"><input type="checkbox" class="form-check-input mt-0" name="dispo" value="1" {% if available == '1' %}checked{% endif %} onchange="this.form.submit()">Disponible maintenant</label>
+  {% if my_offers %}<select class="form-select w-auto" name="offre" aria-label="Classer pour une offre" onchange="this.form.submit()"><option value="">Classer pour une offre…</option>{% for o in my_offers %}<option value="{{ o.pk }}" {% if sel and o.pk == sel.pk %}selected{% endif %}>{{ o.title }}{% if o.hotel %} · {{ o.hotel.name }}{% endif %}</option>{% endfor %}</select>{% endif %}
   <button class="btn btn-outline-secondary">Rechercher</button>
-  {% if q or role or city or exp or available %}<a class="btn btn-link btn-sm" href="?">Effacer</a>{% endif %}
+  {% if q or role or city or exp or available or sel %}<a class="btn btn-link btn-sm" href="?">Effacer</a>{% endif %}
 </form>
 {% if page.object_list %}<div class="talent-grid">
 {% for u in page.object_list %}{% with p=u.staff_profile %}<a class="talent-card" href="{% url 'recruit_candidate' u.pk %}">
-  <div class="person">{% if p.photo %}<img class="avatar-img" src="{{ p.photo.url }}" alt="">{% else %}<span class="avatar role-{{ u.role }}">{{ u|initials }}</span>{% endif %}<span><b>{{ u.full_name }}</b><small>{{ u.role_label }}{% if p.city %} · {{ p.city }}{% endif %}</small></span></div>
+  <div class="person">{% if p.photo %}<img class="avatar-img" src="{{ p.photo.url }}" alt="">{% else %}<span class="avatar role-{{ u.role }}">{{ u|initials }}</span>{% endif %}<span class="flex-grow-1"><b>{{ u.full_name }}</b><small>{{ u.role_label }}{% if p.city %} · {{ p.city }}{% endif %}</small></span>{% if u.match %}{% include 'ia/_match.html' with m=u.match %}{% endif %}</div>
   {% if p.headline %}<p class="mt-2 mb-1">{{ p.headline }}</p>{% endif %}
   <div class="chips mt-2">{% if p.years_experience %}<span class="chip">{{ p.years_experience }} ans d'exp.</span>{% endif %}{% if p.cv %}<span class="chip"><i class="bi bi-file-earmark-pdf"></i>CV</span>{% endif %}{% if p.mobile %}<span class="chip">Mobile</span>{% endif %}
     {% if p.available_from and p.available_from > today %}<span class="chip">dispo. le {{ p.available_from|date:"d/m" }}</span>{% else %}<span class="chip on">Disponible</span>{% endif %}</div>

@@ -1,0 +1,42 @@
+{% extends 'base.html' %}{% block title %}Votre hôtel{% endblock %}
+{% block content %}
+{% if not hotels %}
+<div class="page-head"><div><h1>Votre hôtel, les prochains jours</h1><p>Les conseils apparaîtront dès qu'un de vos hôtels sera validé et publié.</p></div></div>
+<div class="empty"><i class="bi bi-building"></i>Aucun hôtel publié pour l'instant.</div>
+{% else %}
+<div class="page-head">
+  <div><h1>Votre hôtel, les prochains jours</h1><p>{{ hotel.name }}, {{ today|date:"l j F" }}. Des conseils pour décider, à partir des réservations.</p></div>
+  <a class="btn btn-outline-secondary" href="{% url 'ai_hr_hotel' hotel.pk %}"><i class="bi bi-people"></i>Voir le personnel</a>
+</div>
+{% if hotels|length > 1 %}<nav class="tabs" aria-label="Hôtels">{% for h in hotels %}<a class="tab{% if h.pk == hotel.pk %} on{% endif %}" href="{% url 'ai_owner_hotel' h.pk %}">{{ h.name }}</a>{% endfor %}</nav>{% endif %}
+{% if d %}<div class="week-card"><p class="week-main">{{ week_sentence }}</p>
+  <p class="week-sub">Sur les 30 prochains jours, vos chambres devraient rapporter environ {{ d.revenue.total|tnd:0 }}, dont {{ d.revenue.booked|tnd:0 }} déjà réservés.</p></div>
+{% else %}<div class="alert alert-warning">{% if not ml_ready %}Les estimations de remplissage ne sont pas disponibles sur ce serveur.{% else %}Ajoutez des chambres à cet hôtel pour voir les estimations.{% endif %}</div>{% endif %}
+{% include 'ia/_todo.html' %}
+{% if d %}{% include 'hotels/_forecast.html' %}{% endif %}
+<section class="card card-clean mb-3" id="clients"><div class="card-body">
+  <h2 class="panel-title">Clients à appeler cette semaine</h2>
+  <p class="section-help">Ils ont déjà annulé ou ne sont pas venus. Un appel pour confirmer, ou un acompte, évite une chambre vide.</p>
+  {% if risky %}<ul class="people">{% for x in risky %}<li>
+    <div class="person-main"><b>{{ x.res.client.full_name }}</b><span class="person-why">Arrive le {{ x.res.check_in|date:"l j F" }}, chambre {{ x.res.room.number }}{% if x.others %} (et {{ x.others }} autre{{ x.others|pluralize }} séjour{{ x.others|pluralize }} cette semaine){% endif %}.</span>
+      <span class="person-why">{{ x.why|join:", "|capfirst }}.</span></div>
+    <span class="tag {% if x.level == 'high' %}tag-urgent{% else %}tag-watch{% endif %}">{% if x.level == 'high' %}À appeler en priorité{% else %}À surveiller{% endif %}</span>
+    <div class="person-actions">{% if x.res.client.telephone %}<a class="btn btn-sm btn-outline-secondary" href="tel:{{ x.res.client.telephone }}"><i class="bi bi-telephone"></i>{{ x.res.client.telephone }}</a>{% endif %}</div>
+  </li>{% endfor %}</ul>
+  {% else %}<p class="todo-none"><i class="bi bi-check2-circle" aria-hidden="true"></i>Aucun client à risque cette semaine.</p>{% endif %}
+</div></section>
+{% if d %}<section class="card card-clean mb-3"><div class="card-body">
+  <h2 class="panel-title">Ménage, cette semaine</h2>
+  <p class="section-help">Combien d'agents de ménage il faudra chaque jour. Votre équipe en compte {{ d.staffing.team }}.</p>
+  {% include 'ia/_days.html' with days=d.staffing.days|slice:":7" %}
+</div></section>{% endif %}
+{% if compare|length > 1 %}<section class="card card-clean mb-3"><div class="card-body">
+  <h2 class="panel-title">Tous vos hôtels cette semaine</h2>
+  <ul class="people">{% for c in compare %}<li>
+    <div class="person-main"><a href="{% url 'ai_owner_hotel' c.hotel.pk %}">{{ c.hotel.name }}</a><span class="person-why">Environ {{ c.rooms }} chambres occupées sur {{ c.cap }} chaque nuit ; {{ c.revenue|tnd:0 }} attendus sur 30 jours.</span></div>
+    <span class="tag {% if c.rate >= 75 %}tag-good{% elif c.rate < 50 %}tag-watch{% endif %}">{{ c.word|capfirst }}</span>
+  </li>{% endfor %}</ul>
+</div></section>{% endif %}
+{% include 'ia/_how.html' with page='owner' %}
+{% endif %}
+{% endblock %}

@@ -51,7 +51,7 @@ class ForecastTests(TestCase):
         self.assertEqual(fc['nights'][2]['forecast'], 4)
         self.assertTrue(0 <= fc['week_rate'] <= 100)
         self.client.force_login(self.owner)
-        self.assertContains(self.client.get(reverse('hotel_detail', args=[self.hotel.pk])), 'Occupation prévue')
+        self.assertContains(self.client.get(reverse('hotel_detail', args=[self.hotel.pk])), 'Chambres occupées')
 
     def test_no_rooms_means_no_forecast(self):
         Room.objects.all().delete()

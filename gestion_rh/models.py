@@ -281,8 +281,11 @@ class JobOfferQuerySet(models.QuerySet):
     def visible(self):
         """Offres ouvertes d'hôtels validés, dont la date limite n'est pas passée."""
         today = timezone.localdate()
+        from django.contrib.auth import get_user_model
+        staffed = get_user_model().objects.filter(role='rh', is_active=True, hotel__isnull=False).values('hotel')
         return (self.filter(status=JobOffer.OPEN, hotel__status='approved', hotel__completed_step__gte=3)
-                .filter(models.Q(deadline__isnull=True) | models.Q(deadline__gte=today)))
+                .filter(models.Q(deadline__isnull=True) | models.Q(deadline__gte=today))
+                .exclude(role='rh', hotel__in=staffed))           # un seul RH par hôtel
 
 
 class JobOffer(models.Model):

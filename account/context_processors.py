@@ -35,6 +35,8 @@ NAV = {
         ('Recruter un RH', [('Offres de RH', 'recruit_offers', 'bi-briefcase'),
                             ('Candidats RH', 'recruit_talent', 'bi-person-lines-fill'),
                             ('Propositions envoyées', 'recruit_proposals', 'bi-envelope-paper')]),
+        ('Analyse IA', [('Prévisions et conseils', 'ai_owner', 'bi-graph-up-arrow'),
+                        ('Personnel et recrutement', 'ai_hr', 'bi-people')]),
     ],
     ROLE_HR: [
         ('Personnel', [('Vue d\'ensemble', 'dashboard', 'bi-grid'),
@@ -42,6 +44,8 @@ NAV = {
                        ('Congés', 'rh_leaves', 'bi-calendar2-week'),
                        ('Paie', 'rh_payroll', 'bi-wallet2')]),
         RECRUIT,
+        ('Analyse IA', [('Équipe et recrutement', 'ai_hr', 'bi-graph-up-arrow'),
+                        ('Modèles et méthodes', 'ai_models', 'bi-cpu')]),
         ME,
     ],
     ROLE_RECEPTIONIST: [
@@ -75,6 +79,11 @@ NAV = {
 }
 SUPERUSER_EXTRA = ('Groupe', [('Hôtels à vérifier', 'review_queue', 'bi-patch-check'),
                               ('Tous les comptes', 'user_list', 'bi-person-gear')])
+# le super-administrateur a sa propre section : l'analyse du groupe entier, puis le détail par hôtel
+SUPERUSER_AI = ('Analyse IA', [('Vue du groupe', 'ai_group', 'bi-cpu'),
+                               ('Prévisions par hôtel', 'ai_owner', 'bi-graph-up-arrow'),
+                               ('Personnel par hôtel', 'ai_hr', 'bi-people'),
+                               ('Modèles et méthodes', 'ai_models', 'bi-diagram-3')])
 
 
 def navigation(request):
@@ -86,7 +95,7 @@ def navigation(request):
     else:
         sections = list(NAV.get(user.role, []))
     if user.is_superuser:
-        sections.append(SUPERUSER_EXTRA)
+        sections = [s for s in sections if s[0] != 'Analyse IA'] + [SUPERUSER_AI, SUPERUSER_EXTRA]
     counts = {}
     if user.is_superuser:
         from gestion_hotel.models import Hotel
@@ -106,4 +115,4 @@ def navigation(request):
 def site(request):
     from django.conf import settings
     # change à chaque refonte : force les navigateurs à recharger site.css, site.js et le logo
-    return {'HOTEL_NAME': settings.HOTEL_NAME, 'ASSET_VERSION': '2026-12-23f'}
+    return {'HOTEL_NAME': settings.HOTEL_NAME, 'ASSET_VERSION': '2026-12-23i'}

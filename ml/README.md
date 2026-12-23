@@ -2,7 +2,11 @@
 
 Étude d'apprentissage automatique du projet : prévoir le taux d'occupation des 60 prochaines nuits à partir des
 réservations déjà enregistrées. Le modèle retenu (XGBoost) est utilisé par l'application
-(`gestion_hotel/forecast.py`) sur la fiche de chaque hôtel et sur le tableau de bord du propriétaire.
+(`gestion_hotel/forecast.py`). On le voit sur la fiche de chaque hôtel, sur le tableau de bord du propriétaire et dans
+les pages **Analyse IA** (`gestion_ia/`) :
+- conseils de prix, effectif de ménage, avis sur les congés et arrivées à risque ;
+- matching des candidats avec les offres d'emploi ;
+- contrôles des hôtels à vérifier.
 
 - **Journal complet** (données, nettoyage, comparaison des modèles, choix, limites) : [NOTES.md](NOTES.md)
 - Données : *Hotel booking demand* (Antonio, de Almeida & Nunes, 2019), CC BY 4.0, non versionnées :

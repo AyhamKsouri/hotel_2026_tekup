@@ -183,6 +183,8 @@ class Command(BaseCommand):
         staff = self.make_staff(h, spec['slug'], spec['staff'])
         self.make_kitchen(h)
         self.make_stays(h, spec['occupancy'], staff.get('cleaner', []))
+        self.future_stays(h, spec['occupancy'])
+        self.guest_history(h)
         self.stdout.write(f'  {h.name} : {h.rooms.count()} chambres, {sum(len(v) for v in staff.values())} employés')
 
     def make_events(self, h, events):
@@ -348,6 +350,99 @@ class Command(BaseCommand):
                               assigned_to=random.choice(cleaners) if cleaners and random.random() < .6 else None)
                  for pk, s in room_status.items() if s == Room.TO_CLEAN]
         CleaningTask.objects.bulk_create(tasks)
+
+    # part des nuits finalement vendues déjà réservée, selon le nombre de jours avant la nuit
+    # (jeu « Hotel booking demand », ml/NOTES.md étape 3 : 91 % à 7 jours, 87 % à 14, 80 % à 30, 67 % à 60)
+    BOOKED_SHARE = ((0, .95), (7, .91), (14, .87), (30, .80), (60, .67))
+
+    @classmethod
+    def booked_share(cls, lead):
+        for (d0, s0), (d1, s1) in zip(cls.BOOKED_SHARE, cls.BOOKED_SHARE[1:]):
+            if lead <= d1:
+                return s0 + (s1 - s0) * (lead - d0) / (d1 - d0)
+        return cls.BOOKED_SHARE[-1][1]
+
+    def future_stays(self, h, occupancy, horizon=60):
+        """Réservations des 60 prochaines nuits, comme les verrait un vrai hôtel : on simule le remplissage final de
+        chaque chambre (au taux d'occupation de l'hôtel), puis on ne garde que la part déjà réservée aujourd'hui,
+        plus faible loin dans le futur. C'est ce que la prévision d'occupation (gestion_hotel/forecast.py) complète.
+        Générateur aléatoire à part : les chiffres du jour (arrivées, départs, demandes) ne bougent pas, et la
+        fonction peut compléter une base existante (seuls les trous du planning de chaque chambre sont remplis)."""
+        rng = random.Random(f'futur-{h.name}')
+        t, end = self.today, self.today + timedelta(days=horizon)
+        clients = list(User.objects.filter(role='client', email__endswith='@mail.tn')
+                       .exclude(email='client@mail.tn').order_by('pk')[:600])
+        if not clients:
+            return 0
+        plans = list(h.plans.all())
+        taken = {}
+        for room_id, ci, co in (Reservation.objects.active().filter(room__hotel=h, check_out__gt=t)
+                                .values_list('room_id', 'check_in', 'check_out')):
+            taken.setdefault(room_id, []).append((ci, co))
+        mean_gap = 4 * (1 - occupancy) / occupancy          # séjours de 4 nuits en moyenne
+        made = []
+        for room in h.rooms.exclude(status=Room.MAINTENANCE):
+            busy = sorted(taken.get(room.pk, []))
+            cursor = t + timedelta(days=1)
+            while cursor < end:
+                clash = next(((ci, co) for ci, co in busy if ci < cursor + timedelta(days=1) and co > cursor), None)
+                if clash:
+                    cursor = clash[1]
+                    continue
+                nights = rng.randint(2, 6)
+                co = cursor + timedelta(days=nights)
+                free = not any(ci < co and c_o > cursor for ci, c_o in busy)
+                if free and rng.random() < self.booked_share((cursor - t).days):
+                    made.append((room, cursor, co))
+                cursor = co + timedelta(days=round(rng.expovariate(1 / mean_gap)) if mean_gap > 0 else 0)
+        bookings, reservations = [], []
+        for room, ci, co in made:
+            client, plan = rng.choice(clients), (rng.choice(plans) if plans else None)
+            amount = (room.price_per_night + (plan.supplement if plan else 0)) * (co - ci).days
+            family = room.category == 'family'
+            b = Booking(client=client, hotel=h, full_name=client.full_name,
+                        booking_type='family' if family else 'couple', persons=room.capacity,
+                        children_ages=[6, 9][:max(0, room.capacity - 2)] if family else [],
+                        check_in=ci, check_out=co, plan=plan, total=amount)
+            bookings.append(b)
+            reservations.append(Reservation(client=client, room=room, check_in=ci, check_out=co,
+                                            status=Reservation.CONFIRMED, price_override=amount))
+        Booking.objects.bulk_create(bookings)
+        for r, b in zip(reservations, bookings):
+            r.booking = b
+        Reservation.objects.bulk_create(reservations)
+        Invoice.objects.bulk_create([Invoice(reservation=r, amount=r.price_override, status=Invoice.UNPAID)
+                                     for r in Reservation.objects.filter(pk__in=[r.pk for r in reservations])])
+        return len(reservations)
+
+    def guest_history(self, h):
+        """Un peu d'historique pour les clients qui arrivent cette semaine : environ un sur douze a déjà annulé ou
+        n'est pas venu (quelques pour cent, comme dans un vrai hôtel), et certaines réservations ont été faites longtemps à l'avance.
+        C'est ce que regarde « Arrivées à risque » (gestion_ia/insights.py). Générateur à part, comme future_stays."""
+        rng = random.Random(f'histoire-{h.name}')
+        t = self.today
+        week = list(Reservation.objects.filter(room__hotel=h, status__in=(Reservation.PENDING, Reservation.CONFIRMED),
+                                               check_in__gte=t, check_in__lte=t + timedelta(days=7))
+                    .exclude(client__email='client@mail.tn').order_by('pk'))
+        rooms = list(h.rooms.all()[:20])
+        past = []
+        for r in week:
+            x = rng.random()
+            if x < .015:
+                kinds = [Reservation.NO_SHOW] + ([Reservation.CANCELLED] if rng.random() < .5 else [])
+            elif x < .04:
+                kinds = [Reservation.CANCELLED] * rng.randint(1, 2)
+            else:
+                kinds = []
+            for k in kinds:
+                ci = t - timedelta(days=rng.randint(60, 420))
+                past.append(Reservation(client_id=r.client_id, room=rng.choice(rooms), check_in=ci,
+                                        check_out=ci + timedelta(days=rng.randint(2, 5)), status=k,
+                                        price_override=r.price_override))
+            if rng.random() < .12:                  # réservée très tôt
+                Reservation.objects.filter(pk=r.pk).update(created_at=self.now - timedelta(days=rng.randint(75, 200)))
+        Reservation.objects.bulk_create(past)
+        return len(past)
 
     # ------------------------------------------------------------------ un client de démonstration fixe
     def demo_client(self):
@@ -521,6 +616,18 @@ class Command(BaseCommand):
                 base_salary=Decimal('1650'), start_date=self.today + timedelta(days=14),
                 expires_on=self.today + timedelta(days=7), sent_by=User.objects.filter(role='rh', hotel=royal).first(),
                 message='Votre profil nous a beaucoup plu : nous serions heureux de vous accueillir en cuisine.')
+            # après l'entretien, la réceptionniste reçoit elle aussi une proposition (liée à sa candidature)
+            night = Application.objects.filter(offer__hotel=royal, offer__title='Réceptionniste de nuit',
+                                               candidate=fixed['receptionist']).first()
+            if night:
+                JobProposal.objects.create(
+                    hotel=royal, candidate=fixed['receptionist'], role='receptionist', position='Réceptionniste de nuit',
+                    contract_type='cdi', base_salary=Decimal('1350'), weekly_hours=48,
+                    start_date=self.today + timedelta(days=12), expires_on=self.today + timedelta(days=7),
+                    sent_by=User.objects.filter(role='rh', hotel=royal).first(), application=night,
+                    message='Votre candidature nous a convaincus : nous serions heureux de vous accueillir à la '
+                            'réception de nuit.')
+                Application.objects.filter(pk=night.pk).update(status=Application.OFFER)
 
     def pending_hotel(self):
         from django.core.files.base import ContentFile

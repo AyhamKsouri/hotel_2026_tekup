@@ -711,3 +711,105 @@ details[open] .type-head .bi-chevron-down{transform:rotate(180deg)}
 .fc-plot{margin-bottom:24px}
 .fc-table summary{font-size:.8125rem;color:var(--accent-ink);cursor:pointer}
 .fc-note{margin:12px 0 0;font-size:.75rem;color:var(--ink-3);max-width:72ch}
+
+/* ---- analyse IA (gestion_ia) : scores de compatibilité, décisions, avis */
+.match{display:inline-flex;align-items:center;font-size:.75rem;font-weight:600;font-variant-numeric:tabular-nums;padding:2px 8px;border-radius:999px;white-space:nowrap;line-height:1.5}
+.match-strong{background:#e3f1e8;color:#14532d}
+.match-good{background:var(--accent-soft);color:var(--accent-ink)}
+.match-weak{background:var(--raised);color:var(--ink-2)}
+.pipe-match{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:.75rem;color:var(--ink-3)}
+.ia-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:16px;align-items:start}
+.ia-decisions{list-style:none;margin:0;padding:0}
+.ia-decisions li{display:grid;grid-template-columns:20px 1fr auto;gap:12px;align-items:start;padding:10px 0;border-top:1px solid var(--line);font-size:.875rem}
+.ia-decisions li:first-child{border-top:0}
+.ia-decisions .bi{margin-top:2px;color:var(--ink-3)}
+.ia-decisions li.bad .bi{color:var(--bad)}.ia-decisions li.warn .bi{color:var(--warn)}.ia-decisions li.ok .bi{color:var(--ok)}
+.ia-note{margin:12px 0 0;font-size:.75rem;color:var(--ink-3)}
+.verdict{display:inline-block;font-size:.75rem;font-weight:600;padding:2px 8px;border-radius:6px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.verdict.ok{background:#e3f1e8;color:#14532d}.verdict.warn{background:#fbf0d9;color:#713f12}
+.verdict.bad{background:#fbe5dc;color:#7c2d12}.verdict.unknown{background:var(--raised);color:var(--ink-2)}
+.period{display:grid;grid-template-columns:132px 1fr;gap:12px;align-items:start;padding:12px 0;border-top:1px solid var(--line)}
+.period:first-of-type{border-top:0;padding-top:4px}
+.period .verdict{justify-self:start}
+.trust{padding:12px 0;border-top:1px solid var(--line)}.trust:first-of-type{border-top:0;padding-top:0}
+.checks{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:.8125rem}
+.checks li{display:flex;gap:8px;align-items:baseline}
+.checks .bi-check-circle{color:var(--ok)}.checks .bi-exclamation-circle{color:var(--warn)}
+.cand-row{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.cand-row:first-of-type{border-top:0}
+.cand-details{display:block}
+.cand-details summary{display:flex;align-items:center;gap:12px;cursor:pointer;list-style:none}
+.cand-details summary::-webkit-details-marker{display:none}
+.cand-details[open] summary{margin-bottom:4px}
+.why{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px;font-size:.8125rem}
+.why li{display:grid;grid-template-columns:minmax(120px,170px) 64px 1fr;gap:10px;align-items:center}
+.why .bar{min-width:0}
+.ia-offer{padding:16px 0;border-top:1px solid var(--line)}.ia-offer:first-of-type{border-top:0;padding-top:0}
+.ia-offer h3{font-size:1rem;font-weight:600;margin:0}
+.ia-offer h4{font-size:.8125rem;font-weight:600;color:var(--ink-2);margin:12px 0 4px}
+.fit{background:var(--raised);border-radius:10px;padding:12px 14px;margin-bottom:16px}
+.fit summary{color:var(--accent-ink);cursor:pointer}
+.fit .why li{grid-template-columns:1fr 64px}.fit .why li>.text-secondary{grid-column:1/-1;margin-top:-4px}
+.staff-strip{display:grid;grid-template-columns:repeat(14,1fr);gap:6px;height:132px;padding-bottom:20px;border-bottom:1px solid var(--line-strong)}
+.ss-day{position:relative;display:flex;justify-content:center;align-items:flex-end}
+.ss-need{width:min(18px,70%);background:#8fb6de;border-radius:4px 4px 0 0}
+.ss-day.short .ss-need{background:#1b5e9e}
+.ss-present{position:absolute;left:12%;right:12%;height:2px;background:var(--ink);transform:translateY(1px)}
+.ss-day small{position:absolute;bottom:-20px;font-size:.6875rem;color:var(--ink-3)}
+.ss-key{display:inline-block;width:14px;height:2px;background:var(--ink)}
+.facts-list{display:grid;grid-template-columns:110px 1fr;gap:6px 12px;font-size:.8125rem;margin:0}
+.facts-list dt{font-weight:500;color:var(--ink-2)}.facts-list dd{margin:0}
+
+/* ---- pages « Analyse IA » en mots simples : la semaine en une phrase, puis ce qu'il faut faire */
+.week-card{background:var(--accent-soft);border-radius:14px;padding:24px 28px;margin-bottom:16px}
+.week-main{font-family:var(--font-display);font-size:1.625rem;line-height:1.3;color:var(--ink);margin:0;max-width:52ch}
+.week-sub{margin:8px 0 0;font-size:1rem;color:var(--ink-2);max-width:70ch}
+.section-help{margin:4px 0 16px;font-size:.875rem;color:var(--ink-2);max-width:75ch}
+.todo-list{list-style:none;margin:12px 0 0;padding:0}
+.todo-item{display:grid;grid-template-columns:132px 1fr auto;gap:16px;align-items:start;padding:16px 0;border-top:1px solid var(--line)}
+.todo-item:first-child{border-top:0;padding-top:4px}
+.todo-kind{display:inline-flex;align-items:center;gap:6px;font-size:.8125rem;font-weight:600;padding:4px 10px;border-radius:6px;justify-self:start;white-space:nowrap}
+.k-urgent .todo-kind{background:#fbe5dc;color:#7c2d12}
+.k-decide .todo-kind{background:#fbf0d9;color:#713f12}
+.k-plan .todo-kind{background:var(--accent-soft);color:var(--accent-ink)}
+.k-info .todo-kind{background:#e3f1e8;color:#14532d}
+.todo-body b{display:block;font-weight:600;font-size:1rem;color:var(--ink)}
+.todo-body p{margin:4px 0 0;font-size:.9375rem;color:var(--ink-2);max-width:72ch}
+.todo-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.todo-actions form{margin:0}
+.todo-none{display:flex;align-items:center;gap:8px;margin:8px 0 0;color:var(--ok);font-weight:500}
+.day-tiles{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+.day-tile{display:flex;flex-direction:column;gap:2px;padding:12px;border-radius:10px;border:1px solid var(--line)}
+.day-tile.short{background:#fdf1ec;border-color:#f3c9b8}
+.day-tile.ok{background:#f1f8f3;border-color:#cfe6d6}
+.dt-date{font-size:.8125rem;color:var(--ink-2)}
+.dt-main{font-size:1.75rem;line-height:1.1;font-weight:600;font-variant-numeric:tabular-nums}
+.short .dt-main{color:#9a3412}.ok .dt-main{color:#15803d}
+.dt-label{font-size:.8125rem;font-weight:500;color:var(--ink)}
+.dt-foot{margin-top:4px;font-size:.75rem;color:var(--ink-3)}
+.offer-block{padding:16px 0;border-top:1px solid var(--line)}.offer-block:first-of-type{border-top:0;padding-top:0}
+.offer-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 16px;margin-bottom:4px}
+.offer-head h3{font-size:1.0625rem;font-weight:600;margin:0}
+.offer-head span{font-size:.875rem;color:var(--ink-2)}
+.people{list-style:none;margin:0;padding:0}
+.people>li{display:grid;grid-template-columns:1fr auto auto;gap:16px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.people>li:first-child{border-top:0}
+.person-main{display:flex;flex-direction:column;gap:2px;min-width:0}
+.person-main>a,.person-main>b{font-weight:600;font-size:1rem}
+.person-rate{display:inline-flex;align-items:center;gap:8px;font-size:.875rem;font-weight:500;color:var(--ink)}
+.person-why{font-size:.875rem;color:var(--ink-2)}
+.person-actions{display:flex;gap:8px;justify-content:flex-end}
+.tag{display:inline-block;font-size:.8125rem;padding:3px 10px;border-radius:999px;background:var(--raised);color:var(--ink-2);white-space:nowrap}
+.tag-new{background:var(--accent-soft);color:var(--accent-ink)}
+.tag-urgent{background:#fbe5dc;color:#7c2d12}.tag-watch{background:#fbf0d9;color:#713f12}.tag-good{background:#e3f1e8;color:#14532d}
+.rating{display:inline-flex;gap:3px;vertical-align:middle}
+.rating i{width:8px;height:8px;border-radius:50%;background:currentColor;opacity:.22}
+.rating i.on{opacity:1}
+.match .rating{margin-right:6px}
+.person-rate .rating{color:var(--accent)}
+.how{margin:8px 0 24px;font-size:.875rem;color:var(--ink-2)}
+.how summary{display:inline-flex;align-items:center;gap:6px;cursor:pointer;color:var(--accent-ink);font-weight:500}
+.how ul{margin:12px 0 0;padding-left:20px;display:grid;gap:6px;max-width:80ch}
+.fc-axis{width:56px}
+.fc-chart{grid-template-columns:56px 1fr}
+@media(max-width:900px){.day-tiles{grid-template-columns:repeat(4,minmax(0,1fr))}.todo-item{grid-template-columns:1fr}.todo-actions{justify-content:flex-start}.people>li{grid-template-columns:1fr}.person-actions{justify-content:flex-start}}

@@ -1,0 +1,9 @@
+<section class="card card-clean mb-3" aria-labelledby="todo-title"><div class="card-body">
+  <h2 class="panel-title" id="todo-title">À faire</h2>
+  {% if todo %}<ul class="todo-list">{% for t in todo %}<li class="todo-item k-{{ t.kind }}">
+    <span class="todo-kind"><i class="bi {{ t.icon }}" aria-hidden="true"></i>{{ t.label }}</span>
+    <div class="todo-body"><b>{{ t.title }}</b><p>{{ t.text }}</p></div>
+    <div class="todo-actions">{% for b in t.buttons %}{% if b.post %}<form method="post" action="{{ b.url }}">{% csrf_token %}<button class="btn btn-sm {% if b.primary %}btn-primary{% else %}btn-outline-secondary{% endif %}">{{ b.label }}</button></form>{% else %}<a class="btn btn-sm {% if b.primary %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="{{ b.url }}">{{ b.label }}</a>{% endif %}{% endfor %}</div>
+  </li>{% endfor %}</ul>
+  {% else %}<p class="todo-none"><i class="bi bi-check2-circle" aria-hidden="true"></i>Rien à faire pour l'instant : tout est en ordre.</p>{% endif %}
+</div></section>
