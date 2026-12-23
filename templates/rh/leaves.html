@@ -1,0 +1,31 @@
+{% extends 'base.html' %}{% block title %}Congés{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Congés et absences</h1><p>Validez les demandes du personnel ou enregistrez une absence (maladie, congé…).</p></div></div>
+<div class="row g-3">
+  <div class="col-xl-8">
+    <nav class="tabs" aria-label="Congés">
+      <a class="tab{% if tab == 'pending' %} on{% endif %}{% if counts.pending %} alert-tab{% endif %}" href="?tab=pending"><i class="bi bi-inbox"></i>À valider<span class="tab-n">{{ counts.pending }}</span></a>
+      <a class="tab{% if tab == 'current' %} on{% endif %}" href="?tab=current"><i class="bi bi-calendar-check"></i>En cours et à venir<span class="tab-n">{{ counts.current }}</span></a>
+      <a class="tab{% if tab == 'past' %} on{% endif %}" href="?tab=past"><i class="bi bi-clock-history"></i>Historique<span class="tab-n">{{ counts.past }}</span></a>
+    </nav>
+    <div class="card card-clean"><div class="card-body">
+      {% for l in page.object_list %}<div class="task">
+        <span class="avatar role-{{ l.user.role }}">{{ l.user|initials }}</span>
+        <div class="who-line"><b>{{ l.user.full_name }}</b> <span class="small text-secondary">{{ l.user.role_label }}</span>
+          <div>{{ l.get_kind_display }} · du {{ l.start|date:"D j M" }} au {{ l.end|date:"D j M Y" }} · {{ l.days }} jour{{ l.days|pluralize }}{% if l.reason %} · « {{ l.reason }} »{% endif %}</div></div>
+        {% if l.status == 'pending' %}<div class="d-flex gap-1">
+          <form method="post" action="{% url 'rh_leave_decide' l.pk 'approve' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="btn btn-sm btn-success">Accepter</button></form>
+          <form method="post" action="{% url 'rh_leave_decide' l.pk 'refuse' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="btn btn-sm btn-outline-danger">Refuser</button></form></div>
+        {% else %}<span class="status {% if l.status == 'approved' %}ok{% elif l.status == 'refused' %}bad{% endif %}">{{ l.get_status_display }}</span>{% endif %}
+      </div>{% empty %}<div class="empty"><i class="bi bi-calendar2-check"></i>{% if tab == 'pending' %}Aucune demande en attente.{% else %}Rien à afficher.{% endif %}</div>{% endfor %}
+    </div></div>
+    {% include 'includes/pager.html' %}
+  </div>
+  <div class="col-xl-4"><form method="post" class="card card-clean"><div class="card-body">{% csrf_token %}
+    <h2 class="panel-title mb-3">Enregistrer une absence</h2>
+    {% for e in form.non_field_errors %}<div class="alert alert-danger">{{ e }}</div>{% endfor %}
+    {% for f in form %}<div class="mb-3"><label class="form-label fw-semibold" for="{{ f.id_for_label }}">{{ f.label|capfirst }}</label>{{ f }}{% for e in f.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>{% endfor %}
+    <button class="btn btn-primary w-100"><i class="bi bi-check2"></i>Enregistrer (acceptée)</button>
+  </div></form></div>
+</div>
+{% endblock %}

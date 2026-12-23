@@ -1,0 +1,14 @@
+{% extends 'hotels/manage_base.html' %}
+{% block tab %}
+<form method="post" class="card card-clean"><div class="card-body">{% csrf_token %}
+  {% for e in form.non_field_errors %}<div class="alert alert-danger">{{ e }}</div>{% endfor %}
+  <div class="row g-3">
+    {% for f in form %}<div class="{% if f.name == 'description' or f.name == 'address' %}col-12{% elif f.name == 'stars' or f.name == 'check_in_from' or f.name == 'check_out_until' %}col-md-4{% else %}col-md-6{% endif %}">
+      <label class="form-label fw-semibold" for="{{ f.id_for_label }}">{{ f.label|capfirst }}</label>{{ f }}
+      {% if f.help_text %}<div class="form-text">{{ f.help_text }}</div>{% endif %}
+      {% for e in f.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>{% endfor %}
+  </div>
+  <datalist id="countries">{% for c in countries %}<option value="{{ c }}">{% endfor %}</datalist>
+  <div class="mt-3"><button class="btn btn-primary"><i class="bi bi-check2"></i>Enregistrer</button></div>
+</div></form>
+{% endblock %}

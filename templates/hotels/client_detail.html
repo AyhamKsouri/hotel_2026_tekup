@@ -1,35 +1,82 @@
 {% extends 'base.html' %}{% block title %}{{ hotel.name }}{% endblock %}
 {% block content %}
-<a class="small text-decoration-none" href="{% url 'client_hotels' %}"><i class="bi bi-arrow-left me-1"></i>Tous les hôtels</a>
-<div class="row g-4 mt-1">
-  <div class="col-lg-7">{% include 'hotels/_carousel.html' with cid="hd" slides=slides height="360px" %}</div>
-  <div class="col-lg-5">
-    <h1 class="h3 font-display mb-1">{{ hotel.name }}</h1>
-    <div class="text-warning mb-2">{% for i in "12345" %}{% if forloop.counter <= hotel.stars %}<i class="bi bi-star-fill"></i>{% endif %}{% endfor %}</div>
-    <div class="mb-1"><i class="bi bi-geo-alt me-1"></i>{{ hotel.address }}, {{ hotel.city }}, {{ hotel.country }}</div>
-    <div class="mb-3"><i class="bi bi-telephone me-1"></i>{{ hotel.phone }}</div>
-    {% if hotel.description %}<p style="white-space:pre-line">{{ hotel.description }}</p>{% endif %}
-    <a class="btn btn-primary btn-lg" href="{% url 'client_hotel_book' hotel.pk %}"><i class="bi bi-calendar-check me-1"></i>Réserver</a>
+<a class="back-link" href="{% url 'client_hotels' %}"><i class="bi bi-arrow-left"></i>Tous les hôtels</a>
+<header class="hd-head">
+  <div>
+    <span class="stars" aria-label="{{ hotel.stars }} étoiles">{{ hotel.stars|stars }}</span>
+    <h1 class="serif">{{ hotel.name }}</h1>
+    <p><i class="bi bi-geo-alt"></i>{{ hotel.address }}, {{ hotel.city }}, {{ hotel.country }} · <a href="{{ map_url }}" target="_blank" rel="noopener">Voir sur la carte</a></p>
   </div>
+  <div class="hd-cta">{% if price_from %}<span>à partir de <b>{{ price_from|tnd:0 }}</b> / nuit</span>{% endif %}
+    <a class="btn btn-primary btn-lg" href="{% url 'client_hotel_book' hotel.pk %}">Réserver</a></div>
+</header>
+
+{% if gallery %}<div class="mosaic n{{ mosaic_n }}">
+  {% for url in gallery|slice:":5" %}<button type="button" class="mosaic-it" data-bs-toggle="modal" data-bs-target="#photos" data-index="{{ forloop.counter0 }}"><img src="{{ url }}" alt="" {% if not forloop.first %}loading="lazy"{% endif %}></button>{% endfor %}
+  {% if gallery|length > 5 %}<button type="button" class="mosaic-more btn btn-light" data-bs-toggle="modal" data-bs-target="#photos" data-index="0"><i class="bi bi-images"></i>Voir les {{ gallery|length }} photos</button>{% endif %}
 </div>
-<h2 class="h5 mt-4">Chambres</h2>
-<div class="row g-3 mb-4">
-  {% for key, label, count, price, cap in types %}
-  <div class="col-sm-6 col-xl-3"><div class="card card-clean h-100">
-    {% if key == 'normal' and hotel.image_normal %}<img src="{{ hotel.image_normal.url }}" class="card-img-top" style="height:130px;object-fit:cover" alt="">{% endif %}
-    {% if key == 'vip' and hotel.image_vip %}<img src="{{ hotel.image_vip.url }}" class="card-img-top" style="height:130px;object-fit:cover" alt="">{% endif %}
-    {% if key == 'couple' and hotel.image_couple %}<img src="{{ hotel.image_couple.url }}" class="card-img-top" style="height:130px;object-fit:cover" alt="">{% endif %}
-    {% if key == 'family' and hotel.image_family %}<img src="{{ hotel.image_family.url }}" class="card-img-top" style="height:130px;object-fit:cover" alt="">{% endif %}
-    <div class="card-body"><div class="fw-bold">Chambre {{ label }}</div><div class="text-secondary small">{{ cap }} pers. · {{ count }} chambre{{ count|pluralize }}</div>
-      <div class="fs-5 fw-bold">{{ price|floatformat:"-2" }} TND <small class="text-secondary fs-6 fw-normal">/ nuit</small></div></div></div></div>
-  {% endfor %}
+<div class="modal fade" id="photos" tabindex="-1" aria-label="Photos de l'hôtel" aria-hidden="true"><div class="modal-dialog modal-xl modal-dialog-centered"><div class="modal-content bg-dark border-0">
+  <div id="photoCarousel" class="carousel slide" data-bs-interval="false"><div class="carousel-inner">
+    {% for url in gallery %}<div class="carousel-item{% if forloop.first %} active{% endif %}"><img src="{{ url }}" class="d-block w-100 photo-full" alt=""></div>{% endfor %}</div>
+    <button class="carousel-control-prev" type="button" data-bs-target="#photoCarousel" data-bs-slide="prev" aria-label="Précédente"><span class="carousel-control-prev-icon"></span></button>
+    <button class="carousel-control-next" type="button" data-bs-target="#photoCarousel" data-bs-slide="next" aria-label="Suivante"><span class="carousel-control-next-icon"></span></button></div>
+  <button type="button" class="btn-close btn-close-white photo-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+</div></div></div>
+{% endif %}
+
+<div class="hd-grid">
+  <div class="hd-main">
+    {% if amenities %}<section class="hd-sec"><h2>Dans l'hôtel</h2>
+      <div class="amenities">{% for a in amenities %}<div class="am"><i class="bi {{ a.icon }}"></i><div><b>{{ a.text }}</b>{% if a.detail or not a.is_free %}<small>{{ a.detail }}{% if a.detail and not a.is_free %} · {% endif %}{% if not a.is_free %}payant sur place{% endif %}</small>{% endif %}</div></div>{% endfor %}</div>
+    </section>{% endif %}
+
+    {% if hotel.description %}<section class="hd-sec"><h2>L'hôtel</h2><p class="lead-text">{{ hotel.description|linebreaksbr }}</p></section>{% endif %}
+
+    <section class="hd-sec" id="chambres"><h2>Chambres</h2>
+      <div class="rooms">{% for t in types %}<article class="room-card">
+        <a class="room-ph" href="{% url 'client_room_type' hotel.pk t.key %}">{% if t.image %}<img src="{{ t.image.url }}" alt="{{ t.title }}" loading="lazy">{% else %}<span class="ph-none"><i class="bi bi-door-closed"></i></span>{% endif %}</a>
+        <div class="room-body">
+          <h3>{{ t.title }}</h3>
+          <ul class="room-facts"><li><i class="bi bi-people"></i>{{ t.capacity }} pers. max</li>
+            {% if t.info %}<li><i class="bi bi-moon"></i>{{ t.info.get_bed_display }}</li>{% if t.info.size_m2 %}<li><i class="bi bi-arrows-angle-expand"></i>{{ t.info.size_m2 }} m²</li>{% endif %}{% if t.info.view %}<li><i class="bi bi-eye"></i>{{ t.info.get_view_display }}</li>{% endif %}{% endif %}</ul>
+          {% if t.info %}<div class="room-feat">{% for label, icon in t.info.feature_list|slice:":4" %}<span><i class="bi {{ icon }}"></i>{{ label }}</span>{% endfor %}</div>{% endif %}
+          <div class="room-foot"><div><b>{{ t.price|tnd:0 }}</b> <span>/ nuit</span></div>
+            <div class="d-flex gap-2"><a class="btn btn-sm btn-outline-secondary" href="{% url 'client_room_type' hotel.pk t.key %}">Détails</a><a class="btn btn-sm btn-primary" href="{% url 'client_hotel_book' hotel.pk %}?type={{ t.key }}">Choisir</a></div></div>
+        </div>
+      </article>{% endfor %}</div>
+    </section>
+
+    {% if plans %}<section class="hd-sec"><h2>Formules</h2>
+      <div class="plans">{% for p in plans %}<div class="plan">
+        <b>{{ p.name }}</b>
+        <div class="meals">{% for m in p.meals %}<span>{{ m }}</span>{% empty %}<span class="none">Sans repas</span>{% endfor %}</div>
+        {% if p.description %}<small>{{ p.description }}</small>{% endif %}
+        <div class="plan-price">{% if p.supplement %}+ {{ p.supplement|tnd:0 }} <span>/ chambre / nuit</span>{% else %}Compris dans le prix{% endif %}</div>
+      </div>{% endfor %}</div>
+    </section>{% endif %}
+  </div>
+
+  <aside class="hd-aside"><div class="book-box">
+    {% if price_from %}<div class="book-price">à partir de <b>{{ price_from|tnd:0 }}</b> / nuit</div>{% endif %}
+    <dl class="facts"><dt>Arrivée</dt><dd>à partir de {{ hotel.check_in_from|time:"H\hi" }}</dd><dt>Départ</dt><dd>avant {{ hotel.check_out_until|time:"H\hi" }}</dd>
+      <dt>Téléphone</dt><dd><a href="tel:{{ hotel.phone }}">{{ hotel.phone }}</a></dd>{% if hotel.breakfast_included %}<dt>Petit-déjeuner</dt><dd>inclus</dd>{% endif %}</dl>
+    <a class="btn btn-primary w-100 btn-lg" href="{% url 'client_hotel_book' hotel.pk %}">Réserver une chambre</a>
+    <p class="form-text mb-0 mt-2">Vous choisissez dates, chambres et formule ; la réception confirme votre demande. Annulation gratuite avant l'arrivée tant que rien n'est payé.</p>
+    {% if services %}<div class="book-opts"><b>Options à la réservation</b>{% for s in services %}<div><span>{{ s.name }}</span><span>{% if s.price %}{{ s.price|tnd:0 }} <small>{{ s.get_billing_display }}</small>{% else %}offert{% endif %}</span></div>{% endfor %}</div>{% endif %}
+  </div></aside>
 </div>
-<div class="row g-3">
-  <div class="col-lg-6"><div class="card card-clean h-100"><div class="card-body"><h2 class="h6 mb-3">Accès et services</h2>
-    {% for s in hotel.services.all %}<div class="d-flex justify-content-between border-bottom py-1"><span>{{ s.name }}</span><span>{% if s.price == 0 %}Gratuit{% else %}+ {{ s.price|floatformat:"-2" }} TND <small class="text-secondary">{{ s.get_billing_display }}</small>{% endif %}</span></div>
-    {% empty %}<span class="text-secondary">Aucun service supplémentaire.</span>{% endfor %}</div></div></div>
-  <div class="col-lg-6"><div class="card card-clean h-100"><div class="card-body"><h2 class="h6 mb-3">Contact</h2>
-    <div><i class="bi bi-telephone me-1"></i>{{ hotel.phone }}</div><div><i class="bi bi-geo-alt me-1"></i>{{ hotel.address }}, {{ hotel.city }}</div>
-    <div class="text-secondary small mt-3">Enfants de moins de 11 ans : gratuits.</div></div></div></div>
-</div>
+
+{% if events %}<section class="ev-band">
+  <div class="ev-band-head"><span class="ev-kicker"><i class="bi bi-stars"></i>À ne pas manquer</span><h2 class="serif">Événements à {{ hotel.name }}</h2></div>
+  <div class="ev-grid">{% for e in events %}{% include 'hotels/_event_card.html' with hide_hotel=True %}{% endfor %}</div>
+</section>{% endif %}
+
+{% if menu_today %}<section class="hd-sec mt-4"><h2>Au restaurant aujourd'hui</h2>
+  <div class="menu-today">{% for m in menu_today %}<div class="dish-line">{% if m.image %}<img src="{{ m.image.url }}" alt="" loading="lazy">{% endif %}<div><small>{{ m.get_category_display }}</small><b>{{ m.name }}</b>{% if m.description %}<span>{{ m.description|truncatechars:80 }}</span>{% endif %}</div><em>{% if m.price %}{{ m.price|tnd:0 }}{% else %}Inclus{% endif %}</em></div>{% endfor %}</div>
+</section>{% endif %}
+<script>
+document.querySelectorAll('[data-index]').forEach(function(b){b.addEventListener('click',function(){
+  var c=document.getElementById('photoCarousel'); if(!c||!window.bootstrap) return;
+  bootstrap.Carousel.getOrCreateInstance(c,{interval:false}).to(parseInt(b.dataset.index,10));});});
+</script>
 {% endblock %}

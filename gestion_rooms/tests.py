@@ -113,10 +113,12 @@ class TodayAndCalendarTests(ReceptionBase):
         leaving = self.stay('A002', start=-2, status=Reservation.CHECKED_IN)
         self.stay('B001', start=0)                                  # autre hôtel : invisible
         c = self.as_(self.recep_a)
-        r = c.get(reverse('reception_today'))
-        self.assertEqual([x.pk for x in r.context['arrivals']], [arriving.pk])
-        self.assertEqual([x.pk for x in r.context['departures']], [leaving.pk])
+        # la journée est en onglets (arrivées, en retard, départs, en séjour), paginés
+        r = c.get(reverse('reception_today'), {'tab': 'arrivals'})
+        self.assertEqual([x.pk for x in r.context['page'].object_list], [arriving.pk])
         self.assertNotContains(r, 'B001')
+        r = c.get(reverse('reception_today'), {'tab': 'departures'})
+        self.assertEqual([x.pk for x in r.context['page'].object_list], [leaving.pk])
         today_url = reverse('reception_today')
         r = c.post(reverse('reservation_checkin', args=[arriving.pk]), {'next': today_url})
         self.assertRedirects(r, today_url)
@@ -184,7 +186,7 @@ class WalkInTests(ReceptionBase):
         cases = [
             self.data(identifier='99999999'),                                       # client inconnu
             self.data(client_mode='new', identifier='', cin='40000001', nom='X', prenom='Y',
-                      telephone='+21655111222', email='x@gmail.com'),                # domaine client imposé
+                      telephone='+21655111222', email='pas-un-email'),               # e-mail invalide
             self.data(client_mode='new', identifier='', cin=self.guest.cin, nom='X', prenom='Y',
                       telephone='+21655111222', email='new@booking.com'),            # CIN déjà utilisé
             self.data(room=self.room('B001').pk),                                    # chambre d'un autre hôtel

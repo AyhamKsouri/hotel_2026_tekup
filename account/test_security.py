@@ -31,24 +31,46 @@ class SecurityTests(TestCase):
         self.guest = User.objects.create_user('g@booking.com', PWD, role='client', cin='30000001', nom='G',
                                               prenom='G', telephone='+21650000000')
 
-    def signup(self, space, email, role_cin='40000001'):
-        return self.client.post(reverse('espace', args=[space]), {
-            'action': 'signup', 'cin': role_cin, 'nom': 'X', 'prenom': 'Y', 'telephone': '+21650000000',
-            'email': email, 'password1': 'Tr3s-S0lide!', 'password2': 'Tr3s-S0lide!'})
+    def signup(self, email, cin='40000001', **extra):
+        return self.client.post(reverse('signup'), {
+            'cin': cin, 'nom': 'X', 'prenom': 'Y', 'telephone': '+21650000000', 'email': email,
+            'password1': 'Tr3s-S0lide!', 'password2': 'Tr3s-S0lide!', **extra})
 
     # ---------------------------------------------------------------- comptes
-    def test_nobody_can_self_register_as_admin_or_staff(self):
-        for space, email in (('admin', 'evil@admin.com'), ('reception', 'evil@service.com'),
-                             ('cuisine', 'chef@service.com')):
-            self.signup(space, email)
-            self.assertFalse(User.objects.filter(email=email).exists(), space)
-        with self.settings(ALLOW_STAFF_SIGNUP=True):          # même si l'option est activée…
-            self.signup('admin', 'evil@admin.com')
-            self.assertFalse(User.objects.filter(email='evil@admin.com').exists())   # …jamais un admin
-            self.signup('reception', 'staff@service.com')
-            self.assertTrue(User.objects.filter(email='staff@service.com').exists())
-        self.signup('client', 'new@booking.com', '40000009')
-        self.assertTrue(User.objects.filter(email='new@booking.com', role='client').exists())
+    def test_public_signup_only_ever_creates_clients(self):
+        # même en trafiquant le formulaire, l'inscription publique crée un CLIENT
+        self.signup('evil@admin.com', role='admin', is_superuser='on', hotel=self.hotel.pk)
+        evil = User.objects.get(email='evil@admin.com')
+        self.assertEqual((evil.role, evil.is_superuser, evil.is_staff, evil.hotel), ('client', False, False, None))
+        # n'importe quelle adresse e-mail est acceptée (plus de domaine @booking.com imposé)
+        self.client.logout()
+        self.signup('sami@gmail.com', cin='40000009')
+        self.assertTrue(User.objects.filter(email='sami@gmail.com', role='client').exists())
+        # les anciennes adresses /espace/<rôle>/ mènent à la connexion unique et ne créent rien
+        self.client.logout()
+        r = self.client.post(reverse('espace', args=['admin']), {'action': 'signup', 'email': 'x@admin.com'})
+        self.assertRedirects(r, reverse('login'))
+        self.assertFalse(User.objects.filter(email='x@admin.com').exists())
+
+    def test_login_is_locked_after_five_failures(self):
+        from django.core.cache import cache
+        cache.clear()
+        for _ in range(5):
+            self.client.post(reverse('login'), {'identifier': self.guest.email, 'password': 'mauvais'})
+        r = self.client.post(reverse('login'), {'identifier': self.guest.email, 'password': PWD})
+        self.assertContains(r, 'Trop de tentatives')
+        self.assertNotIn('_auth_user_id', self.client.session)
+        cache.clear()
+        r = self.client.post(reverse('login'), {'identifier': self.guest.cin, 'password': PWD})
+        self.assertRedirects(r, reverse('dashboard'))
+
+    def test_single_login_sends_each_role_to_its_space(self):
+        for user in (self.guest, self.recep, self.admin):
+            self.client.logout()
+            r = self.client.post(reverse('login'), {'identifier': user.email, 'password': PWD}, follow=True)
+            self.assertEqual(r.wsgi_request.user, user)
+            self.assertEqual(r.templates[0].name, f"dashboards/{'client' if user.role == 'client' else user.role}.html"
+                             if user.role != 'receptionist' else 'dashboards/receptionist.html')
 
     def user_data(self, **over):
         d = {'cin': '50000001', 'nom': 'N', 'prenom': 'P', 'telephone': '+21650000000', 'email': 'n@admin.com',
@@ -58,17 +80,20 @@ class SecurityTests(TestCase):
 
     def test_ordinary_admin_cannot_take_over_other_admins(self):
         self.client.force_login(self.admin)
-        self.assertEqual(self.client.get(reverse('user_edit', args=[self.root.pk])).status_code, 403)
+        # le super-administrateur n'est même pas visible pour un administrateur ordinaire
+        self.assertIn(self.client.get(reverse('user_edit', args=[self.root.pk])).status_code, (403, 404))
         r = self.client.post(reverse('user_edit', args=[self.root.pk]),
                              self.user_data(cin=self.root.cin, email=self.root.email, password='Hacked-123!'))
-        self.assertEqual(r.status_code, 403)
+        self.assertIn(r.status_code, (403, 404))
         self.root.refresh_from_db()
         self.assertTrue(self.root.check_password(PWD))
-        self.assertEqual(self.client.post(reverse('user_delete', args=[self.root.pk])).status_code, 403)
+        self.assertIn(self.client.post(reverse('user_delete', args=[self.root.pk])).status_code, (403, 404))
         # ni créer un administrateur
         self.client.post(reverse('user_add'), self.user_data())
         self.assertFalse(User.objects.filter(email='n@admin.com').exists())
-        # mais il gère toujours les employés
+        # il ne gère que le personnel de SES hôtels (le réceptionniste de root lui est invisible)
+        self.assertEqual(self.client.get(reverse('user_edit', args=[self.recep.pk])).status_code, 404)
+        self.client.force_login(self.root)
         self.assertEqual(self.client.get(reverse('user_edit', args=[self.recep.pk])).status_code, 200)
 
     def test_admin_created_in_ui_is_never_superuser(self):

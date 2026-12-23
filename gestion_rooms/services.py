@@ -9,6 +9,14 @@ from account.models import ROLE_CLEANER, ROLE_RECEPTIONIST, Notification, User
 from .models import CleaningTask, Invoice, Reservation, Room
 
 
+def _cleaners(room):
+    """Agents de nettoyage de l'hôtel de cette chambre (jamais ceux des autres hôtels),
+    sans ceux qui sont en congé aujourd'hui (le RH a accepté leur absence)."""
+    from gestion_rh.models import on_leave_ids
+    return (User.objects.filter(role=ROLE_CLEANER, is_active=True, hotel_id=room.hotel_id)
+            .exclude(pk__in=on_leave_ids()))
+
+
 def notify(users, message):
     Notification.objects.bulk_create([Notification(user=u, message=message) for u in users])
 
@@ -39,8 +47,7 @@ def check_out(res):
     res.save(update_fields=['status'])
     Room.objects.filter(pk=res.room_id).update(status=Room.TO_CLEAN)
     task = CleaningTask.objects.create(room=res.room, scheduled_for=timezone.now())
-    notify(User.objects.filter(role=ROLE_CLEANER, is_active=True),
-           f'Chambre {res.room.number} à nettoyer.')
+    notify(_cleaners(res.room), f'Chambre {res.room.number} à nettoyer.')
     return task
 
 
@@ -57,6 +64,17 @@ def cancel_reservation(res):
 
 
 @transaction.atomic
+def mark_no_show(res):
+    """Le client n'est pas venu : la chambre est libérée, la facture impayée retirée
+    (une facture déjà payée reste : le remboursement se règle hors du système)."""
+    res.status = Reservation.NO_SHOW
+    res.save(update_fields=['status'])
+    Invoice.objects.filter(reservation=res, status=Invoice.UNPAID).delete()
+    notify([res.client], f'Réservation #{res.pk} : vous n\'êtes pas arrivé le {res.check_in:%d/%m/%Y}, '
+                         f'la chambre {res.room.number} a été libérée.')
+
+
+@transaction.atomic
 def mark_cleaned(task):
     task.status = CleaningTask.DONE
     task.done_at = timezone.now()
@@ -69,8 +87,7 @@ def mark_cleaned(task):
 
 def schedule_cleaning(task):
     """À appeler après création d'une tâche planifiée : prévient l'agent (ou tous)."""
-    targets = [task.assigned_to] if task.assigned_to_id else list(
-        User.objects.filter(role=ROLE_CLEANER, is_active=True))
+    targets = [task.assigned_to] if task.assigned_to_id else list(_cleaners(task.room))
     notify(targets, f'Nettoyage prévu pour la chambre {task.room.number} '
                     f'à {timezone.localtime(task.scheduled_for):%d/%m %H:%M}.')
 
@@ -83,9 +100,8 @@ def notify_due_cleaning():
     ).select_related('room', 'assigned_to')
     count = 0
     for task in due:
-        targets = [task.assigned_to] if task.assigned_to_id else list(
-            User.objects.filter(role=ROLE_CLEANER, is_active=True))
-        notify(targets, f'⏰ C\'est l\'heure de nettoyer la chambre {task.room.number} !')
+        targets = [task.assigned_to] if task.assigned_to_id else list(_cleaners(task.room))
+        notify(targets, f'C\'est l\'heure de nettoyer la chambre {task.room.number}.')
         task.reminded = True
         task.save(update_fields=['reminded'])
         count += 1

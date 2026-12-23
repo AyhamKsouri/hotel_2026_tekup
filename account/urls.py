@@ -5,7 +5,9 @@ from . import views
 urlpatterns = [
     path('', views.home, name='home'),
     path('espace/<slug:slug>/', views.espace, name='espace'),
-    path('login/', views.login_view, name='login'),
+    path('connexion/', views.login_view, name='login'),
+    path('inscription/', views.signup_view, name='signup'),
+    path('mon-compte/', views.profile, name='profile'),
     path('logout/', views.logout_view, name='logout'),
     path('forgot/1/', views.reset_step1, name='reset_step1'),
     path('forgot/2/', views.reset_step2, name='reset_step2'),

@@ -24,21 +24,36 @@ class DateTimeInput(forms.DateTimeInput):
 
 
 class RoomForm(forms.ModelForm):
+    """Une chambre précise. Son prix n'est pas saisi ici : c'est celui de son type dans l'hôtel
+    (le même que celui payé en ligne), réglé dans la fiche de l'hôtel."""
     class Meta:
         model = Room
-        fields = ['hotel', 'number', 'category', 'capacity', 'price_per_night', 'status', 'description']
+        fields = ['hotel', 'number', 'category', 'capacity', 'status', 'description']
         widgets = {'description': forms.Textarea(attrs={'rows': 3})}
 
     def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['price_per_night'].validators.append(MinValueValidator(0))
         from gestion_hotel.models import Hotel
         qs = Hotel.objects.filter(completed_step__gte=3)
-        if user is not None:
+        if user is not None and not user.is_superuser:
             qs = qs.filter(owner=user)
         self.fields['hotel'].queryset = qs
-        self.fields['hotel'].required = False
-        self.fields['hotel'].empty_label = '— Aucun (chambre historique) —'
+        self.fields['hotel'].empty_label = None
+        self.fields['category'].label = 'Type de chambre'
+
+    def clean_number(self):
+        return self.cleaned_data['number'].strip().upper()
+
+    def clean(self):
+        data = super().clean()
+        hotel, cat = data.get('hotel'), data.get('category')
+        if hotel and cat and not getattr(hotel, f'price_{cat}'):
+            self.add_error('category', f'{hotel.name} n\'a pas encore de prix pour ce type de chambre : '
+                                       'réglez-le d\'abord dans la fiche de l\'hôtel (onglet Chambres).')
+        if hotel and data.get('number') and Room.objects.filter(hotel=hotel, number=data['number']) \
+                .exclude(pk=self.instance.pk).exists():
+            self.add_error('number', 'Ce numéro existe déjà dans cet hôtel.')
+        return data
 
 
 class InvoiceForm(forms.ModelForm):
@@ -71,8 +86,14 @@ class CleaningTaskForm(forms.ModelForm):
 
     def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
-        if user is not None and user.role == ROLE_RECEPTIONIST:   # uniquement les chambres de SON hôtel
+        cleaners = User.objects.filter(role=ROLE_CLEANER, is_active=True)
+        if user is not None and user.role == ROLE_RECEPTIONIST:   # uniquement SON hôtel
             self.fields['room'].queryset = Room.objects.filter(hotel_id=user.hotel_id)
-        self.fields['assigned_to'].queryset = User.objects.filter(role=ROLE_CLEANER, is_active=True)
+            cleaners = cleaners.filter(hotel_id=user.hotel_id)
+        elif user is not None and not user.is_superuser:
+            self.fields['room'].queryset = Room.objects.filter(hotel__owner=user)
+            cleaners = cleaners.filter(hotel__owner=user)
+        from gestion_rh.models import on_leave_ids
+        self.fields['assigned_to'].queryset = cleaners.exclude(pk__in=on_leave_ids())   # pas les absents
         self.fields['assigned_to'].required = False
         self.fields['assigned_to'].empty_label = 'Tous les agents'

@@ -26,6 +26,7 @@ class BookingForm(forms.Form):
     children_count = forms.IntegerField(label='Nombre d\'enfants', required=False, min_value=1,
                                         max_value=MAX_CHILDREN)
     rooms_count = forms.IntegerField(label='Nombre de chambres à réserver', min_value=1, max_value=MAX_ROOMS)
+    plan = forms.ModelChoiceField(label='Formule', queryset=None, required=False, empty_label=None)
 
     def __init__(self, *args, hotel, **kwargs):
         super().__init__(*args, **kwargs)
@@ -33,6 +34,8 @@ class BookingForm(forms.Form):
         self.allowed_types = {key: label for key, label, *_ in hotel.room_types()}
         self.capacity = {key: cap for key, _l, _n, _p, cap in hotel.room_types()}
         self.hotel_services = list(hotel.services.all())
+        self.fields['plan'].queryset = hotel.plans.all()
+        self.fields['plan'].required = hotel.plans.exists()
 
     def clean_check_in(self):
         d = self.cleaned_data['check_in']
@@ -96,7 +99,7 @@ class BookingForm(forms.Form):
     def quote(self):
         d = self.cleaned_data
         return pricing.quote(self.hotel, d['room_types'], d['nights'], d['persons'],
-                             d['ages'], d['chosen_services'])
+                             d['ages'], d['chosen_services'], d.get('plan'))
 
 
 @transaction.atomic
@@ -121,7 +124,7 @@ def create_booking(hotel, client, form):
     booking = Booking.objects.create(
         client=client, hotel=hotel, full_name=d['full_name'], booking_type=d['booking_type'],
         persons=d['persons'], children_ages=d['ages'], check_in=ci, check_out=co,
-        extras=q.extras, total=q.total)
+        extras=q.extras, plan=d.get('plan'), total=q.total)
     for i, (cat, _unit, amount) in enumerate(q.room_lines):
         # les accès (piscine, restaurant…) sont portés par la 1re chambre pour que la somme des factures = total
         amount = amount + (q.extras_total if i == 0 else 0)

@@ -1,6 +1,14 @@
-{% extends 'base.html' %}{% block title %}Supprimer{% endblock %}
+{% extends 'base.html' %}{% block title %}{% if deactivate %}Désactiver{% else %}Supprimer{% endif %}{% endblock %}
 {% block content %}
-<div class="card card-clean border-danger" style="max-width:520px"><div class="card-body p-4"><h1 class="h4 text-danger"><i class="bi bi-exclamation-triangle me-1"></i>Confirmer la suppression</h1>
-<p>Supprimer définitivement <b>{{ object_label }}</b> ?</p>
-<form method="post">{% csrf_token %}<button class="btn btn-danger">Oui, supprimer</button> <a class="btn btn-light" href="{{ back_url }}">Annuler</a></form></div></div>
+<div class="card card-clean" style="max-width:560px"><div class="card-body p-4">
+{% if deactivate %}
+  <h1 class="h4"><i class="bi bi-person-dash me-1"></i>Désactiver le compte</h1>
+  <p><b>{{ object_label }}</b> a un historique (réservations, factures, paie ou hôtels). Le supprimer effacerait ces documents : le compte sera <b>désactivé</b> à la place. La personne ne pourra plus se connecter.</p>
+  <form method="post">{% csrf_token %}<button class="btn btn-danger">Désactiver le compte</button> <a class="btn btn-light" href="{{ back_url }}">Annuler</a></form>
+{% else %}
+  <h1 class="h4 text-danger"><i class="bi bi-exclamation-triangle me-1"></i>Confirmer la suppression</h1>
+  <p>Supprimer définitivement <b>{{ object_label }}</b> ? Cette action est irréversible.</p>
+  <form method="post">{% csrf_token %}<button class="btn btn-danger">Oui, supprimer</button> <a class="btn btn-light" href="{{ back_url }}">Annuler</a></form>
+{% endif %}
+</div></div>
 {% endblock %}

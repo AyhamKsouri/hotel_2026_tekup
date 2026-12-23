@@ -1,0 +1,7 @@
+{% extends 'site_base.html' %}
+{% block body %}
+<main class="site-main"><div class="wrap">
+  {% include 'messages.html' %}
+  {% block content %}{% endblock %}
+</div></main>
+{% endblock %}

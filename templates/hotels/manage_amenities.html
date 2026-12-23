@@ -1,0 +1,33 @@
+{% extends 'hotels/manage_base.html' %}
+{% block tab %}
+<form method="post" class="card card-clean mb-3"><div class="card-body">{% csrf_token %}
+  <input type="hidden" name="amenities" value="1">
+  <h2 class="panel-title mb-1">Équipements de l'hôtel</h2>
+  <p class="small text-secondary">Cochez ce que l'hôtel possède. Les clients le voient avec une icône sur la page de l'hôtel et peuvent filtrer les hôtels (« avec piscine »).</p>
+  <div class="amenity-grid">
+  {% for r in form.rows %}<div class="amenity-row">
+    <label class="amenity-check">{{ r.has }}<i class="bi {{ r.icon }}"></i><span>{{ r.label }}</span></label>
+    <div class="amenity-opts">
+      {% if r.countable %}<label class="small text-secondary">Nombre {{ r.qty }}</label>{% endif %}
+      <label class="small text-secondary form-check-inline">{{ r.free }} Inclus</label>
+      {{ r.detail }}
+    </div>
+  </div>{% endfor %}
+  </div>
+  <div class="mt-3"><button class="btn btn-primary"><i class="bi bi-check2"></i>Enregistrer les équipements</button></div>
+</div></form>
+
+<form method="post" id="servicesForm" class="card card-clean"><div class="card-body" id="options">{% csrf_token %}
+  <input type="hidden" name="services" value="1">
+  <h2 class="panel-title mb-1">Options à la réservation</h2>
+  <p class="small text-secondary">Ce que le client peut ajouter et payer en réservant (spa, navette, parking…). Prix 0 = offert. « Par personne » ne compte pas les enfants de moins de 11 ans.</p>
+  <div class="d-flex flex-wrap gap-2 mb-3">{% for p in service_presets %}<button type="button" class="btn btn-sm btn-outline-secondary" data-preset="services" data-name="{{ p }}">+ {{ p }}</button>{% endfor %}</div>
+  {{ services.management_form }}
+  {% for e in services.non_form_errors %}<div class="alert alert-danger">{{ e }}</div>{% endfor %}
+  <div id="services-rows">{% for f in services.forms %}{% include 'hotels/_service_row.html' %}{% endfor %}</div>
+  <button type="button" class="btn btn-sm btn-outline-secondary" data-add="services"><i class="bi bi-plus-lg"></i>Ajouter une option</button>
+  <div class="mt-3"><button class="btn btn-primary"><i class="bi bi-check2"></i>Enregistrer les options</button></div>
+</div></form>
+<template id="tpl-services">{% with f=services.empty_form %}{% include 'hotels/_service_row.html' %}{% endwith %}</template>
+{% include 'hotels/_formset_js.html' with form_id='servicesForm' %}
+{% endblock %}

@@ -97,8 +97,9 @@ def build_world():
     users = {
         'admin': admin,
         'receptionist': user('recep@service.com', '20000001', 'receptionist', hotel),
-        'cleaner': user('clean@service.com', '20000002', 'cleaner'),
-        'chef': user('chef@service.com', '20000003', 'chef'),
+        'cleaner': user('clean@service.com', '20000002', 'cleaner', hotel),
+        'chef': user('chef@service.com', '20000003', 'chef', hotel),
+        'rh': user('rh@service.com', '20000004', 'rh', hotel),
         'client': user('ali@booking.com', '30000001', 'client', prenom='Ali'),
     }
     guest = users['client']
@@ -123,8 +124,14 @@ def build_world():
     CleaningTask.objects.create(room=Room.objects.get(number='V001'))
     Event.objects.create(title='Soirée du Nouvel An', start=timezone.now() + timedelta(days=30),
                          location='Salle des fêtes', capacity=100, price=50)
-    Menu.objects.create(name='Couscous au poisson', price=25)
-    StockProduct.objects.create(name='Tomates', category='legumes', quantity=2, threshold=5)
+    Menu.objects.create(hotel=hotel, name='Couscous au poisson', price=25)
+    StockProduct.objects.create(hotel=hotel, name='Tomates', category='legumes', quantity=2, threshold=5)
+    from gestion_hotel.models import HotelAmenity, RoomType
+    from gestion_rh.models import Contract, Leave
+    HotelAmenity.objects.create(hotel=hotel, kind='pool', quantity=2)
+    RoomType.objects.create(hotel=hotel, category='normal', capacity=2, features=['wifi'])
+    Contract.objects.create(user=users['receptionist'], position='Réceptionniste', base_salary=1200)
+    Leave.objects.create(user=users['cleaner'], start=today + timedelta(days=3), end=today + timedelta(days=5))
     return users
 
 
@@ -231,3 +238,6 @@ class CrawlEveryButtonTests(TestCase):
 
     def test_chef(self):
         self.check('chef')
+
+    def test_rh(self):
+        self.check('rh')

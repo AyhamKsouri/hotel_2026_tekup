@@ -1,5 +1,20 @@
-{% extends 'base.html' %}{% block title %}Inscription{% endblock %}
-{% block auth %}<div class="card"><h2>Créer un compte</h2>
-<form method="post" novalidate>{% csrf_token %}{% include 'form_fields.html' %}
-<p><button class="btn" style="width:100%">S'inscrire</button></p></form>
-<p>Déjà inscrit ? <a href="{% url 'login' %}">Se connecter</a></p></div>{% endblock %}
+{% extends 'account/_auth.html' %}
+{% block title %}Créer un compte · {{ HOTEL_NAME }}{% endblock %}
+{% block auth %}
+<h1>Créer un compte</h1>
+<p class="intro">Un compte client pour réserver dans tous les hôtels du groupe et suivre vos séjours.</p>
+<form method="post" novalidate>{% csrf_token %}
+  <input type="hidden" name="next" value="{{ next }}">
+  {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors.0 }}</div>{% endif %}
+  <div class="row g-3">
+    {% for f in form %}
+    <div class="{% if f.name == 'prenom' or f.name == 'nom' or f.name == 'cin' or f.name == 'telephone' %}col-sm-6{% else %}col-12{% endif %}">
+      <label class="form-label" for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f }}
+      {% for e in f.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+    </div>
+    {% endfor %}
+  </div>
+  <button class="btn btn-primary btn-lg w-100 mt-4">Créer mon compte</button>
+</form>
+<div class="alt">Déjà un compte ? <a href="{% url 'login' %}">Se connecter</a></div>
+{% endblock %}

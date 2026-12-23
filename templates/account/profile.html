@@ -1,0 +1,28 @@
+{% extends 'base.html' %}{% block title %}Mon compte{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Mon compte</h1><p>{{ user.role_label }}{% if user.hotel %} · {{ user.hotel.name }}{% endif %}</p></div></div>
+<div class="row g-3" style="max-width:960px">
+  <div class="col-lg-6"><div class="card h-100"><div class="card-body">
+    <h2 class="panel-title mb-3">Informations</h2>
+    <dl class="row small mb-3">
+      <dt class="col-4 fw-normal text-secondary">E-mail</dt><dd class="col-8">{{ user.email }}</dd>
+      <dt class="col-4 fw-normal text-secondary">CIN</dt><dd class="col-8 mono">{{ user.cin }}</dd>
+    </dl>
+    <form method="post" novalidate>{% csrf_token %}<input type="hidden" name="action" value="info">
+      {% for f in info %}<div class="mb-3"><label class="form-label" for="{{ f.id_for_label }}">{{ f.label|capfirst }}</label>{{ f }}
+        {% for e in f.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}</div>{% endfor %}
+      <button class="btn btn-primary">Enregistrer</button>
+    </form>
+    <p class="form-text mt-3 mb-0">L'e-mail et le CIN servent à vous connecter : pour les changer, adressez-vous à {% if user.role == 'client' %}la réception d'un hôtel{% else %}votre administrateur{% endif %}.</p>
+  </div></div></div>
+  <div class="col-lg-6"><div class="card h-100"><div class="card-body">
+    <h2 class="panel-title mb-3">Mot de passe</h2>
+    <form method="post" novalidate>{% csrf_token %}<input type="hidden" name="action" value="password">
+      {% if pwd.non_field_errors %}<div class="alert alert-danger">{{ pwd.non_field_errors.0 }}</div>{% endif %}
+      {% for f in pwd %}<div class="mb-3"><label class="form-label" for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f }}
+        {% for e in f.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}</div>{% endfor %}
+      <button class="btn btn-light">Changer le mot de passe</button>
+    </form>
+  </div></div></div>
+</div>
+{% endblock %}

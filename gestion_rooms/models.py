@@ -10,7 +10,7 @@ from django.utils import timezone
 class Room(models.Model):
     NORMAL, VIP, COUPLE, FAMILY = 'normal', 'vip', 'couple', 'family'
     CATEGORY_CHOICES = [(NORMAL, 'Normale'), (VIP, 'VIP'), (COUPLE, 'Couple'), (FAMILY, 'Familiale')]
-    CAPACITY_CHOICES = [(2, '2 personnes'), (3, '3 personnes'), (4, '4 personnes')]
+    CAPACITY_CHOICES = [(1, '1 personne')] + [(n, f'{n} personnes') for n in range(2, 7)]
 
     AVAILABLE, OCCUPIED, TO_CLEAN, MAINTENANCE = 'available', 'occupied', 'to_clean', 'maintenance'
     STATUS_CHOICES = [
@@ -63,6 +63,8 @@ class Booking(models.Model):
     check_in = models.DateField('arrivée')
     check_out = models.DateField('départ')
     extras = models.JSONField('accès / services', default=list, blank=True)
+    plan = models.ForeignKey('gestion_hotel.BookingPlan', null=True, blank=True, on_delete=models.SET_NULL,
+                             related_name='bookings', verbose_name='formule')
     total = models.DecimalField('total', max_digits=10, decimal_places=2)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -75,16 +77,19 @@ class Booking(models.Model):
 
 class ReservationQuerySet(models.QuerySet):
     def active(self):
-        return self.exclude(status__in=[Reservation.CANCELLED, Reservation.CHECKED_OUT, Reservation.REFUSED])
+        return self.exclude(status__in=Reservation.CLOSED)
 
 
 class Reservation(models.Model):
-    PENDING, CONFIRMED, CHECKED_IN, CHECKED_OUT, CANCELLED, REFUSED = (
-        'pending', 'confirmed', 'checked_in', 'checked_out', 'cancelled', 'refused')
+    PENDING, CONFIRMED, CHECKED_IN, CHECKED_OUT, CANCELLED, REFUSED, NO_SHOW = (
+        'pending', 'confirmed', 'checked_in', 'checked_out', 'cancelled', 'refused', 'no_show')
     STATUS_CHOICES = [
         (PENDING, 'Réclamée (en attente)'), (CONFIRMED, 'Confirmée'), (CHECKED_IN, 'Séjour en cours'),
         (CHECKED_OUT, 'Terminée'), (CANCELLED, 'Annulée'), (REFUSED, 'Refusée'),
+        (NO_SHOW, 'Client absent (no-show)'),
     ]
+    # statuts qui libèrent la chambre
+    CLOSED = (CHECKED_OUT, CANCELLED, REFUSED, NO_SHOW)
 
     client = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
                                related_name='reservations')
@@ -120,7 +125,7 @@ class Reservation(models.Model):
         if self.check_in and self.check_out:
             if self.check_out <= self.check_in:
                 raise ValidationError('La date de départ doit être après la date d\'arrivée.')
-            if self.room_id and self.status not in (self.CANCELLED, self.CHECKED_OUT, self.REFUSED) \
+            if self.room_id and self.status not in self.CLOSED \
                     and not self.room.is_free_between(self.check_in, self.check_out, self.pk):
                 raise ValidationError('Cette chambre est déjà réservée sur cette période.')
 
@@ -153,8 +158,8 @@ class Invoice(models.Model):
 
 class CleaningTaskQuerySet(models.QuerySet):
     def for_cleaner(self, user):
-        """Tâches assignées à cet agent + tâches non assignées."""
-        return self.filter(Q(assigned_to=user) | Q(assigned_to__isnull=True))
+        """Tâches de l'hôtel de cet agent : les siennes et celles qui ne sont assignées à personne."""
+        return self.filter(Q(assigned_to=user) | Q(assigned_to__isnull=True), room__hotel_id=user.hotel_id)
 
 
 class CleaningTask(models.Model):

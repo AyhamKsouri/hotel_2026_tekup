@@ -1,0 +1,19 @@
+{% extends 'base.html' %}{% block title %}Restaurant{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Restaurant</h1><p>Menu du {{ today|date:"l j F" }} dans chaque hôtel</p></div></div>
+<div class="row g-3">
+  {% for hotel, menus in groups %}
+  <div class="col-lg-6"><div class="card h-100"><div class="card-body">
+    <h2 class="panel-title mb-1">{{ hotel.name }} <span class="text-secondary fw-normal">· {{ hotel.city }}</span></h2>
+    {% for m in menus %}<div class="task">
+      {% if m.image %}<img src="{{ m.image.url }}" alt="" class="rounded" style="width:48px;height:48px;object-fit:cover">{% endif %}
+      <div class="who-line"><b>{{ m.name }}</b><div>{{ m.get_category_display }}{% if m.description %} · {{ m.description }}{% endif %}</div></div>
+      {% if m.price %}<span class="small num">{{ m.price|floatformat:"-2" }} TND</span>{% endif %}
+    </div>{% endfor %}
+  </div></div></div>
+  {% empty %}
+  <div class="col-12"><div class="card"><div class="empty"><i class="bi bi-cup-hot"></i>Aucun menu publié aujourd'hui.</div></div></div>
+  {% endfor %}
+</div>
+{% if groups and hotels_without_menu %}<p class="form-text mt-3">Menu pas encore publié : {{ hotels_without_menu|join:", " }}.</p>{% endif %}
+{% endblock %}

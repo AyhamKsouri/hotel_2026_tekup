@@ -19,6 +19,8 @@ def hotel_rooms(user, include=None):
     qs = Room.objects.exclude(status=Room.MAINTENANCE).select_related('hotel')
     if user.role == ROLE_RECEPTIONIST:
         qs = qs.filter(hotel_id=user.hotel_id)
+    elif not user.is_superuser:
+        qs = qs.filter(hotel__owner=user)
     if include is not None:             # la chambre actuelle reste sélectionnable même en maintenance
         qs = Room.objects.filter(Q(pk__in=qs.values('pk')) | Q(pk=include.pk)).select_related('hotel')
     return qs.order_by('number')
@@ -42,7 +44,7 @@ class WalkInForm(_StayDatesMixin, forms.Form):
     prenom = forms.CharField(label='Prénom', required=False, max_length=100)
     telephone = forms.CharField(label='Téléphone', required=False, max_length=16)
     email = forms.EmailField(label='E-mail', required=False,
-                             help_text='Doit se terminer par @booking.com (règle des comptes clients).')
+                             help_text='Le client choisira son mot de passe avec « Mot de passe oublié ».')
     room = forms.ModelChoiceField(label='Chambre', queryset=Room.objects.none())
     check_in = forms.DateField(label='Arrivée', widget=DateInput())
     check_out = forms.DateField(label='Départ', widget=DateInput())

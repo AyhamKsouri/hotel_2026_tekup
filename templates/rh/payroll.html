@@ -1,0 +1,40 @@
+{% extends 'base.html' %}{% block title %}Paie{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Paie · {{ month|date:"F Y"|capfirst }}</h1><p>Préparez les fiches du mois, ajustez primes et retenues, puis marquez les salaires comme payés.</p></div>
+  <form method="get" class="d-flex flex-wrap gap-2">
+    {% if hotels|length > 1 %}<select class="form-select w-auto" name="hotel" aria-label="Hôtel" onchange="this.form.submit()"><option value="">Tous les hôtels</option>{% for h in hotels %}<option value="{{ h.pk }}" {% if h.pk|stringformat:'s' == hotel %}selected{% endif %}>{{ h.name }}</option>{% endfor %}</select>{% endif %}
+    <select class="form-select w-auto" name="month" aria-label="Mois" onchange="this.form.submit()">{% for m in months %}<option value="{{ m|date:'Y-m' }}" {% if m == month %}selected{% endif %}>{{ m|date:"F Y"|capfirst }}</option>{% endfor %}</select>
+  </form>
+</div>
+<div class="metrics-row mb-3">
+  <div class="metric"><span>Total brut</span><b class="num">{{ totals.gross|tnd:0 }}</b></div>
+  <div class="metric"><span>CNSS salariale (9,18 %)</span><b class="num">{{ totals.cnss|tnd:0 }}</b></div>
+  <div class="metric"><span>Net à verser</span><b class="num">{{ totals.net|tnd:0 }}</b></div>
+  <div class="metric"><span>Déjà versé</span><b class="num">{{ totals.paid|tnd:0 }}</b></div>
+</div>
+{% if missing %}<div class="action-bar">
+  <div><b>{{ missing }} fiche{{ missing|pluralize }} à préparer</b><span>Le salaire de base vient du contrat, au prorata si l'employé est arrivé ou parti en cours de mois.</span></div>
+  <form method="post" action="{% url 'rh_payroll_generate' %}">{% csrf_token %}<input type="hidden" name="month" value="{{ month|date:'Y-m' }}"><input type="hidden" name="hotel" value="{{ hotel }}"><button class="btn btn-primary"><i class="bi bi-magic"></i>Préparer les fiches</button></form>
+</div>{% endif %}
+{% if drafts %}<div class="action-bar">
+  <div><b>{{ drafts }} salaire{{ drafts|pluralize }} à verser</b><span>Après le virement ou le paiement, marquez-les comme payés : chaque employé est prévenu.</span></div>
+  <form method="post" action="{% url 'rh_payroll_pay_all' %}" class="d-flex gap-2">{% csrf_token %}<input type="hidden" name="month" value="{{ month|date:'Y-m' }}"><input type="hidden" name="hotel" value="{{ hotel }}">
+    <select class="form-select w-auto" name="method" aria-label="Mode de paiement">{% for v, l in pay_form.fields.method.choices %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select>
+    <button class="btn btn-success"><i class="bi bi-check2-all"></i>Tout marquer payé</button></form>
+</div>{% endif %}
+<div class="card card-clean"><div class="table-responsive">
+{% if rows %}<table class="table align-middle mb-0">
+  <thead><tr><th>Employé</th><th class="text-end">Base</th><th class="text-end">Primes et h. sup.</th><th class="text-end">Retenues</th><th class="text-end">Net</th><th>Statut</th><th></th></tr></thead><tbody>
+  {% for r in rows %}{% with s=r.slip %}<tr>
+    <td><a class="person" href="{% url 'rh_employee' r.emp.pk %}"><span class="avatar role-{{ r.emp.role }}">{{ r.emp|initials }}</span><span><b>{{ r.emp.full_name }}</b><small>{{ r.contract.position|default:r.emp.role_label }}</small></span></a></td>
+    {% if s %}<td class="text-end num">{{ s.base_salary|tnd }}</td><td class="text-end num">{{ s.bonus|add:s.overtime|tnd }}</td>
+      <td class="text-end num">{{ s.cnss|add:s.deductions|tnd }}</td><td class="text-end num"><b>{{ s.net|tnd }}</b></td>
+      <td>{% if s.status == 'paid' %}<span class="status ok">Payé · {{ s.get_method_display|lower }}</span>{% else %}<span class="status warn">À verser</span>{% endif %}</td>
+      <td class="text-end"><div class="d-inline-flex gap-1">{% if s.status == 'draft' %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'rh_payslip_edit' s.pk %}">Ajuster</a>{% endif %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'rh_payslip_print' s.pk %}" aria-label="Imprimer"><i class="bi bi-printer"></i></a></div></td>
+    {% else %}<td class="text-end num text-secondary">{{ r.contract.base_salary|tnd }}</td><td colspan="3" class="text-secondary small">Fiche pas encore préparée</td><td><span class="status">À préparer</span></td><td></td>{% endif %}
+  </tr>{% endwith %}{% endfor %}</tbody></table>
+{% else %}<div class="empty"><i class="bi bi-wallet2"></i>Aucun employé sous contrat pour ce mois. Ajoutez les contrats depuis <a href="{% url 'rh_team' %}">Équipe</a>.</div>{% endif %}
+</div></div>
+{% include 'includes/pager.html' %}
+{% endblock %}

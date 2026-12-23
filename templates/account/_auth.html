@@ -1,0 +1,13 @@
+{% extends 'site_base.html' %}{% load static %}
+{% block body %}
+<main class="auth">
+  <div class="auth-visual" aria-hidden="true">
+    {% if auth_photo %}<img src="{{ auth_photo }}" alt="">{% endif %}
+    <div class="caption"><b>{{ HOTEL_NAME }}</b>Réservations, réception, cuisine et ménage : un seul accès pour les clients et le personnel des hôtels.</div>
+  </div>
+  <div class="auth-form"><div class="auth-box">
+    {% include 'messages.html' %}
+    {% block auth %}{% endblock %}
+  </div></div>
+</main>
+{% endblock %}

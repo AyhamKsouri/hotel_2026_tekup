@@ -9,6 +9,7 @@
     </div>
     <form method="post" enctype="multipart/form-data" novalidate>
       {% csrf_token %}
+      {% if dish_names %}<datalist id="dish-names">{% for n in dish_names %}<option value="{{ n }}">{% endfor %}</datalist>{% endif %}
       {% if form.non_field_errors %}<div class="alert alert-danger py-2">{{ form.non_field_errors.0 }}</div>{% endif %}
       {% for f in form %}
         {% if f.name == 'image' %}

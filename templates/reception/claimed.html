@@ -1,9 +1,9 @@
-{% extends 'base.html' %}{% block title %}Réservations réclamées{% endblock %}
+{% extends 'base.html' %}{% block title %}Demandes à traiter{% endblock %}
 {% block content %}
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-  <div><h1 class="h3 font-display mb-0">Réservations réclamées</h1>
+  <div><h1 class="h3 font-display mb-0">Demandes à traiter</h1>
     <span class="text-secondary">{% if hotel %}<i class="bi bi-building me-1"></i>{{ hotel.name }} · demandes des clients en attente de votre décision{% endif %}</span></div>
-  <span class="badge text-bg-warning fs-6">{{ claims|length }} en attente</span>
+  <span class="badge text-bg-warning fs-6">{{ total }} en attente</span>
 </div>
 
 {% if not hotel %}
@@ -42,4 +42,5 @@
   </div>
 </div></div>
 {% endwith %}{% endfor %}
+{% include 'includes/pager.html' %}
 {% endblock %}

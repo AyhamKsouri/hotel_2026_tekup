@@ -1,8 +1,10 @@
 """Calcul du prix d'une réservation client.
 
-Formule :  prix de la nuit (du type choisi, dans CET hôtel) × nombre de nuits
-           × personnes payantes × (une ligne par chambre réservée)  + accès choisis.
-Les enfants de moins de 11 ans sont gratuits : ils ne comptent pas dans les personnes payantes.
+Formule :  pour chaque chambre réservée, (prix de la nuit du type choisi + supplément de la formule)
+           × nombre de nuits ; puis les services choisis (par séjour, par nuit ou par personne payante).
+Une chambre est facturée à la nuit, quel que soit le nombre de personnes qu'elle accueille
+(la capacité est vérifiée par le formulaire). Les enfants de moins de 11 ans ne paient pas les
+services facturés « par personne ».
 Cette logique est dupliquée côté navigateur (affichage en direct) ; le serveur recalcule toujours.
 """
 from dataclasses import dataclass, field
@@ -42,14 +44,16 @@ class Quote:
         return money(self.rooms_total + self.extras_total)
 
 
-def quote(hotel, room_types, nights, persons, ages, services):
-    """room_types : liste de catégories (une par chambre) ; services : objets HotelService."""
+def quote(hotel, room_types, nights, persons, ages, services, plan=None):
+    """room_types : liste de catégories (une par chambre) ; services : objets HotelService ;
+    plan : formule choisie (BookingPlan) dont le supplément s'ajoute au prix de chaque chambre par nuit."""
     prices = {key: price for key, _label, _count, price, _cap in hotel.room_types()}
+    supplement = plan.supplement if plan is not None else Decimal(0)
     chargeable = chargeable_persons(persons, ages)
     q = Quote(nights=nights, chargeable=chargeable)
     for cat in room_types:
-        unit = prices[cat]
-        q.room_lines.append((cat, unit, money(unit * nights * chargeable)))
+        unit = prices[cat] + supplement
+        q.room_lines.append((cat, unit, money(unit * nights)))
     for s in services:
         mult = {HotelService.PER_STAY: 1, HotelService.PER_NIGHT: nights,
                 HotelService.PER_PERSON: chargeable}[s.billing]

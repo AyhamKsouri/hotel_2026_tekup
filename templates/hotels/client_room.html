@@ -1,0 +1,22 @@
+{% extends 'base.html' %}{% block title %}{{ t.title }} · {{ hotel.name }}{% endblock %}
+{% block content %}
+<a class="back-link" href="{% url 'client_hotel_detail' hotel.pk %}#chambres"><i class="bi bi-arrow-left"></i>{{ hotel.name }}</a>
+<div class="room-page">
+  <div class="room-page-ph">{% if t.image %}<img src="{{ t.image.url }}" alt="{{ t.title }}">{% else %}<span class="ph-none"><i class="bi bi-door-closed"></i></span>{% endif %}</div>
+  <div class="room-page-body">
+    <span class="small text-secondary">{{ hotel.name }} · {{ hotel.city }}</span>
+    <h1 class="serif">{{ t.title }}</h1>
+    <ul class="room-facts lg"><li><i class="bi bi-people"></i>Jusqu'à {{ t.capacity }} personne{{ t.capacity|pluralize }}</li>
+      {% if t.info %}<li><i class="bi bi-moon"></i>{{ t.info.get_bed_display }}</li>{% if t.info.size_m2 %}<li><i class="bi bi-arrows-angle-expand"></i>{{ t.info.size_m2 }} m²</li>{% endif %}{% if t.info.view %}<li><i class="bi bi-eye"></i>{{ t.info.get_view_display }}</li>{% endif %}{% endif %}</ul>
+    {% if t.info.description %}<p class="lead-text">{{ t.info.description }}</p>{% endif %}
+    {% if t.info.feature_list %}<h2 class="h6 mt-3">Dans la chambre</h2><div class="chips">{% for label, icon in t.info.feature_list %}<span class="chip"><i class="bi {{ icon }}"></i>{{ label }}</span>{% endfor %}</div>{% endif %}
+    <div class="room-page-price"><div><b>{{ t.price|tnd:0 }}</b> / nuit<small>prix de la chambre, quel que soit le nombre d'occupants</small></div>
+      <a class="btn btn-primary btn-lg" href="{% url 'client_hotel_book' hotel.pk %}?type={{ t.key }}">Réserver cette chambre</a></div>
+    {% if plans %}<p class="small text-secondary mt-3 mb-0">Formules : {% for p in plans %}{{ p.name }}{% if p.supplement %} (+{{ p.supplement|floatformat:0 }} TND/nuit){% endif %}{% if not forloop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+  </div>
+</div>
+{% if others %}<h2 class="h5 mt-5 mb-3">Les autres chambres de l'hôtel</h2>
+<div class="rooms">{% for o in others %}<a class="room-card mini" href="{% url 'client_room_type' hotel.pk o.key %}">
+  <span class="room-ph">{% if o.image %}<img src="{{ o.image.url }}" alt="" loading="lazy">{% endif %}</span>
+  <div class="room-body"><h3>{{ o.title }}</h3><div class="small text-secondary">{{ o.capacity }} pers. max · {{ o.price|tnd:0 }} / nuit</div></div></a>{% endfor %}</div>{% endif %}
+{% endblock %}

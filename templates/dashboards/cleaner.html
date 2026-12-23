@@ -1,1 +1,15 @@
-{% extends "dashboards/base_dash.html" %}{% block heading %}Espace nettoyage — chambres à nettoyer{% endblock %}
+{% extends "dashboards/base_dash.html" %}
+{% block heading %}Ménage{% if user.hotel %} · {{ user.hotel.name }}{% endif %}{% endblock %}
+{% block profile %}{% if not user.hotel %}<div class="alert alert-warning">Aucun hôtel assigné : demandez à l'administrateur de vous rattacher à votre hôtel.</div>{% endif %}{% endblock %}
+{% block main %}{% if user.hotel %}
+<div class="card"><div class="card-body">
+  <div class="d-flex justify-content-between align-items-center mb-1"><h2 class="panel-title">Chambres à nettoyer</h2><a class="small" href="{% url 'cleaner_done' %}">Déjà nettoyées</a></div>
+  {% for t in tasks %}
+  <div class="task"><span class="key">{{ t.room.number }}</span>
+    <div class="who-line"><b>{{ t.room.get_category_display }}</b>
+      <div>Prévu à {{ t.scheduled_for|date:"H:i" }} le {{ t.scheduled_for|date:"d/m" }}{% if t.scheduled_for <= now %} · <span class="status warn">en retard</span>{% endif %}{% if t.note %} · {{ t.note }}{% endif %}</div></div>
+    <form method="post" action="{% url 'cleaner_mark_done' t.pk %}">{% csrf_token %}<button class="btn btn-success btn-sm"><i class="bi bi-check2"></i>Nettoyée</button></form>
+  </div>
+  {% empty %}<div class="empty"><i class="bi bi-check2-circle"></i>Toutes les chambres sont propres</div>{% endfor %}
+</div></div>
+{% endif %}{% endblock %}

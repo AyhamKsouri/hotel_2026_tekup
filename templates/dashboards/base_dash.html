@@ -1,14 +1,24 @@
-{% extends 'base.html' %}{% block title %}Tableau de bord{% endblock %}
+{% extends 'base.html' %}{% block title %}Vue d'ensemble{% endblock %}
 {% block content %}
-<div class="rounded-4 p-4 mb-4 text-white" style="background:linear-gradient(135deg,var(--navy),var(--navy2))">
-  <h1 class="h3 font-display mb-1">{% block heading %}{% endblock %}</h1><span class="opacity-75">{% now "l d F Y" %}</span></div>
+<div class="page-head">
+  <div><h1>{% block heading %}Vue d'ensemble{% endblock %}</h1><p>{% block subheading %}{% now "l j F Y" %}{% endblock %}</p></div>
+  <div class="d-flex flex-wrap gap-2">{% block actions %}{% endblock %}</div>
+</div>
 {% block profile %}{% endblock %}
-<div class="row g-3 mb-4">{% for label, value in stats %}
-  <div class="col-6 col-xl-3"><div class="card stat-tile"><div class="card-body"><b>{{ value }}</b><div class="text-secondary">{{ label }}</div></div></div></div>{% endfor %}</div>
-{% if notes %}<div class="card card-clean mb-4"><div class="card-body"><h2 class="h6"><i class="bi bi-bell-fill text-warning me-1"></i>Notifications non lues</h2>
-{% for n in notes %}<div class="py-1 border-bottom">{{ n.message }} <span class="text-secondary small">· {{ n.created_at|date:"d/m H:i" }}</span></div>{% endfor %}
-<a class="small" href="{% url 'notifications' %}">Voir tout</a></div></div>{% endif %}
-<div class="card card-clean"><div class="card-body"><h2 class="h6 mb-3">Accès rapide</h2><div class="d-flex flex-wrap gap-2">
-{% for label, name in nav_items %}{% if name != 'dashboard' %}<a class="btn btn-outline-primary" href="{% url name %}">{{ label }}</a>{% endif %}{% endfor %}</div></div></div>
-{% block extra %}{% endblock %}
+{% if stats %}
+<div class="row g-3 mb-4">
+  {% for label, value in stats %}
+  <div class="col-6 col-xl"><div class="metric"><span>{{ label }}</span><b>{{ value }}</b></div></div>
+  {% endfor %}
+</div>
+{% endif %}
+{% block main %}{% endblock %}
+{% if notes %}
+<div class="card mt-4"><div class="card-body">
+  <div class="d-flex justify-content-between align-items-center mb-2">
+    <h2 class="panel-title">Notifications non lues</h2><a class="small" href="{% url 'notifications' %}">Tout voir</a>
+  </div>
+  {% for n in notes %}<div class="task"><div class="who-line"><span>{{ n.message }}</span><div>{{ n.created_at|date:"d/m H:i" }}</div></div></div>{% endfor %}
+</div></div>
+{% endif %}
 {% endblock %}

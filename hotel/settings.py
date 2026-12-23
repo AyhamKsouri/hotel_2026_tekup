@@ -52,6 +52,7 @@ INSTALLED_APPS = [
     'gestion_hotel',
     'gestion_repas',
     'gestion_equipments',
+    'gestion_rh',
 ]
 
 MIDDLEWARE = [
@@ -79,6 +80,7 @@ TEMPLATES = [
                 'account.context_processors.navigation',
                 'account.context_processors.site',
             ],
+            'builtins': ['account.templatetags.ui'],      # filtres get_item, tnd, initials, stars
         },
     },
 ]
@@ -166,14 +168,12 @@ AUTH_USER_MODEL = 'account.User'
 # régénère sans cesse des migrations « Alter field id ».
 DEFAULT_AUTO_FIELD = 'django.db.models.AutoField'
 AUTHENTICATION_BACKENDS = ['account.backends.EmailOrCinBackend']
-LOGIN_URL = 'home'
+LOGIN_URL = 'login'
 LOGIN_REDIRECT_URL = 'dashboard'
 LOGOUT_REDIRECT_URL = 'home'
 
-# Inscription publique des comptes employé (@service.com). False (recommandé) : seuls les clients
-# s'inscrivent seuls ; les employés sont créés par un admin dans « Utilisateurs ».
-# Les comptes administrateur ne s'inscrivent jamais publiquement (createsuperuser ou super-admin).
-ALLOW_STAFF_SIGNUP = False
+# Comptes : seuls les CLIENTS s'inscrivent eux-mêmes (/inscription/). Le personnel est créé par
+# l'administrateur de l'hôtel, les administrateurs par le super-administrateur (createsuperuser).
 
 # Code de réinitialisation du mot de passe
 PASSWORD_RESET_CODE_TTL = 10 * 60   # secondes

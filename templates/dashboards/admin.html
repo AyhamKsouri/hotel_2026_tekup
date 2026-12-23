@@ -1,1 +1,33 @@
-{% extends "dashboards/base_dash.html" %}{% block heading %}Espace administrateur — utilisateurs, événements, chambres{% endblock %}
+{% extends "dashboards/base_dash.html" %}
+{% block heading %}Vue d'ensemble{% endblock %}
+{% block actions %}<a class="btn btn-light" href="{% url 'rh_employee_add' %}"><i class="bi bi-person-plus"></i>Nouvel employé</a>
+<a class="btn btn-primary" href="{% url 'hotel_new' %}"><i class="bi bi-plus-lg"></i>Nouvel hôtel</a>{% endblock %}
+{% block main %}
+<div class="card">
+  <div class="card-body pb-2"><h2 class="panel-title">Vos hôtels aujourd'hui</h2></div>
+  {% if hotel_rows %}
+  <div class="table-responsive"><table class="table align-middle">
+    <thead><tr><th>Hôtel</th><th>Occupation</th><th class="text-end">Clients présents</th><th class="text-end">Arrivées attendues</th>
+      <th class="text-end">Demandes à traiter</th><th class="text-end">Encaissé ce mois</th><th>Personnel</th></tr></thead>
+    <tbody>{% for r in hotel_rows %}<tr>
+      <td><a class="fw-semibold text-decoration-none" href="{% url 'hotel_detail' r.hotel.pk %}">{{ r.hotel.name }}</a><div class="small text-secondary">{{ r.hotel.city }} · {{ r.rooms }} chambres</div></td>
+      <td><div class="d-flex align-items-center gap-2"><div class="bar flex-grow-1"><i style="width:{{ r.occupancy }}%"></i></div><span class="small num">{{ r.occupancy }} %</span></div></td>
+      <td class="text-end">{{ r.in_house }}</td>
+      <td class="text-end">{{ r.arrivals }}{% if r.late %} <span class="status bad" title="arrivées en retard">+{{ r.late }} en retard</span>{% endif %}</td>
+      <td class="text-end">{% if r.pending %}<span class="status warn">{{ r.pending }}</span>{% else %}0{% endif %}</td>
+      <td class="text-end num">{{ r.revenue|tnd:0 }}</td>
+      <td class="small">{{ r.staff }} actif{{ r.staff|pluralize }}<br>{% if r.rh %}<span class="text-secondary">RH : {{ r.rh.full_name }}</span>{% else %}<a href="{% url 'rh_employee_add' %}">Nommer un RH</a>{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}
+  <div class="empty"><i class="bi bi-building"></i>Aucun hôtel ouvert. Créez votre premier hôtel en trois étapes.</div>
+  {% endif %}
+</div>
+{% if drafts %}
+<div class="card mt-3"><div class="card-body">
+  <h2 class="panel-title mb-2">Hôtels en cours de création</h2>
+  {% for h in drafts %}<div class="task"><div class="who-line"><b>{{ h.name }}</b><div>Étape {{ h.next_step }} sur 3 à terminer</div></div>
+    <a class="btn btn-light btn-sm" href="{% url 'hotel_step' h.pk h.next_step %}">Continuer</a></div>{% endfor %}
+</div></div>
+{% endif %}
+{% endblock %}

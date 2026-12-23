@@ -1,0 +1,67 @@
+{% load static %}<!DOCTYPE html>
+<html lang="fr">
+<head>
+{% include '_head.html' %}
+<title>{% block title %}{% endblock %} · {{ HOTEL_NAME }}</title>
+{% block head %}{% endblock %}
+</head>
+<body>
+<div class="shell">
+  <aside class="side" id="side" aria-label="Navigation">
+    <a class="brand" href="{% url 'dashboard' %}"><img src="{% static 'img/logo.svg' %}?v={{ ASSET_VERSION }}" alt="">{{ HOTEL_NAME }}</a>
+    <div class="who" style="--role-color:var(--role-{{ user.role }})">
+      <div class="role">{{ user.role_label }}</div>
+      {% if user.is_hotel_staff %}
+        <div class="place{% if not user.hotel %} missing{% endif %}">{% if user.hotel %}{{ user.hotel.name }}{% else %}Aucun hôtel assigné{% endif %}</div>
+      {% elif user.is_superuser %}<div class="place">Tous les hôtels du groupe</div>
+      {% else %}{% with n=user.hotels.count %}<div class="place">{{ n }} hôtel{{ n|pluralize }} dirigé{{ n|pluralize }}</div>{% endwith %}{% endif %}
+    </div>
+    <nav>
+      {% for section, items in nav_sections %}
+        {% if section %}<div class="nav-sec">{{ section }}</div>{% endif %}
+        {% for label, name, icon in items %}
+          <a class="side-link{% if request.resolver_match.url_name == name %} active{% endif %}" href="{% url name %}"{% if request.resolver_match.url_name == name %} aria-current="page"{% endif %}><i class="bi {{ icon }}"></i>{{ label }}</a>
+        {% endfor %}
+      {% endfor %}
+    </nav>
+    <div class="side-foot">
+      <a class="side-link{% if request.resolver_match.url_name == 'notifications' %} active{% endif %}" href="{% url 'notifications' %}"><i class="bi bi-bell"></i>Notifications{% if unread_notifications %}<span class="count" id="ncount">{{ unread_notifications }}</span>{% endif %}</a>
+      <a class="side-link{% if request.resolver_match.url_name == 'profile' %} active{% endif %}" href="{% url 'profile' %}"><i class="bi bi-person-circle"></i>{{ user.full_name }}</a>
+      <form method="post" action="{% url 'logout' %}">{% csrf_token %}
+        <button class="side-link w-100 border-0 bg-transparent text-start"><i class="bi bi-box-arrow-left"></i>Se déconnecter</button></form>
+    </div>
+  </aside>
+  <div class="main">
+    <header class="topbar">
+      <button type="button" class="icon-btn menu-btn" data-menu aria-label="Ouvrir le menu" aria-controls="side"><i class="bi bi-list"></i></button>
+      <span class="date">{% now "l j F Y" %}</span>
+      <div class="ms-auto d-flex align-items-center gap-2">
+        <a class="icon-btn" href="{% url 'notifications' %}" aria-label="Notifications"><i class="bi bi-bell"></i><span class="dot{% if not unread_notifications %} d-none{% endif %}" id="nbadge"></span></a>
+      </div>
+    </header>
+    <main class="content">
+      {% include 'messages.html' %}
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</div>
+<div class="toast-container position-fixed bottom-0 end-0 p-3"><div id="toast" class="toast" role="status"><div class="toast-body" id="toastbody"></div></div></div>
+<script src="{% static 'vendor/bootstrap/js/bootstrap.bundle.min.js' %}"></script>
+<script>
+(function(){
+  var side=document.getElementById('side');
+  document.querySelectorAll('[data-menu]').forEach(function(b){b.addEventListener('click',function(){side.classList.toggle('open');});});
+  document.addEventListener('click',function(e){ if(side.classList.contains('open')&&!side.contains(e.target)&&!e.target.closest('[data-menu]')) side.classList.remove('open'); });
+  // nouvelles notifications (rappels de ménage, nouvelles demandes…) : vérification toutes les 60 s
+  var last=-1;
+  function poll(){
+    fetch("{% url 'notifications_poll' %}",{credentials:'same-origin'}).then(function(r){return r.json();}).then(function(d){
+      if(last>=0&&d.count>last&&d.latest.length){document.getElementById('toastbody').textContent=d.latest[0];
+        bootstrap.Toast.getOrCreateInstance(document.getElementById('toast'),{delay:7000}).show();}
+      last=d.count; var dot=document.getElementById('nbadge'); if(dot) dot.classList.toggle('d-none',!d.count);
+    }).catch(function(){});
+  }
+  poll(); setInterval(poll,60000);
+})();
+</script>
+</body></html>

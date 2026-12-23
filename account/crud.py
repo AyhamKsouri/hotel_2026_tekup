@@ -1,5 +1,8 @@
 """Petites aides communes pour les écrans liste / formulaire / suppression."""
+from urllib.parse import urlencode
+
 from django.contrib import messages
+from django.core.paginator import Paginator
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
@@ -17,15 +20,32 @@ def bootstrapify(form):
     return form
 
 
+PER_PAGE = 25
+
+
+def paginate(request, queryset, per_page=PER_PAGE):
+    """Page demandée (?page=) + la chaîne des autres paramètres pour construire les liens de page.
+    Indispensable dès qu'un hôtel a des centaines de chambres : on n'affiche jamais tout d'un coup."""
+    page = Paginator(queryset, per_page).get_page(request.GET.get('page'))
+    keep = [(k, v) for k in request.GET for v in request.GET.getlist(k) if k != 'page' and v != '']
+    return page, urlencode(keep)
+
+
 def list_page(request, *, title, queryset, columns, base_name=None, add=True,
               extra_actions=(), filters=None, edit=True, delete=True, subtitle='',
-              links=(), search=None, add_label='Ajouter', add_url_name=None, edit_if=None, delete_if=None):
+              links=(), search=None, add_label='Ajouter', add_url_name=None, edit_if=None, delete_if=None,
+              search_placeholder='Nom, CIN, e-mail, téléphone', per_page=PER_PAGE, empty_text='Aucun élément.'):
     """columns : [(en-tête, fonction(obj) -> texte)].
     extra_actions : [(libellé, nom_url, condition(obj))] -> boutons POST.
     links : [(libellé, nom_url, condition(obj))] -> liens GET (fiche, encaisser, imprimer…).
-    search : texte recherché (None = pas de champ de recherche)."""
+    filters : un filtre {'name','value','choices','label'} ou une liste de filtres.
+    search : texte recherché (None = pas de champ de recherche).
+    La liste est paginée (25 lignes par page par défaut)."""
+    if isinstance(filters, dict):
+        filters = [filters]
+    page, page_query = paginate(request, queryset, per_page)
     rows = []
-    for obj in queryset:
+    for obj in page.object_list:
         actions = [(label, reverse(url, args=[obj.pk]))
                    for label, url, cond in extra_actions if cond is None or cond(obj)]
         rows.append({
@@ -42,7 +62,9 @@ def list_page(request, *, title, queryset, columns, base_name=None, add=True,
         'title': title, 'subtitle': subtitle, 'headers': [h for h, _ in columns], 'rows': rows,
         'add_url': (reverse(add_url_name) if add_url_name else
                     reverse(f'{base_name}_add') if base_name and add else None),
-        'add_label': add_label, 'filters': filters, 'search': search,
+        'add_label': add_label, 'filters': filters or [], 'search': search,
+        'search_placeholder': search_placeholder, 'page': page, 'page_query': page_query,
+        'empty_text': empty_text,
     })
 
 

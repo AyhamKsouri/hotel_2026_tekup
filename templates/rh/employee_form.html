@@ -1,0 +1,26 @@
+{% extends 'base.html' %}{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<a class="back-link" href="{% if employee %}{% url 'rh_employee' employee.pk %}{% else %}{% url 'rh_team' %}{% endif %}"><i class="bi bi-arrow-left"></i>Retour</a>
+<div class="page-head"><div><h1>{{ title }}</h1><p>Un seul formulaire : le compte de connexion et le contrat de travail.</p></div></div>
+<form method="post" novalidate>{% csrf_token %}
+  <div class="row g-3">
+    <div class="col-lg-6"><div class="card card-clean h-100"><div class="card-body">
+      <h2 class="panel-title mb-3"><span class="step-n">1</span>Identité et accès</h2>
+      {% for e in account.non_field_errors %}<div class="alert alert-danger">{{ e }}</div>{% endfor %}
+      <div class="row g-3">{% for f in account.visible_fields %}<div class="{% if f.name == 'email' or f.name == 'password' %}col-12{% else %}col-sm-6{% endif %}">
+        <label class="form-label fw-semibold" for="{{ f.id_for_label }}">{{ f.label|capfirst }}</label>{{ f }}
+        {% if f.help_text %}<div class="form-text">{{ f.help_text }}</div>{% endif %}{% for e in f.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>{% endfor %}
+        {% for h in account.hidden_fields %}{{ h }}{% endfor %}</div>
+    </div></div></div>
+    <div class="col-lg-6"><div class="card card-clean h-100"><div class="card-body">
+      <h2 class="panel-title mb-3"><span class="step-n">2</span>Contrat de travail</h2>
+      {% for e in contract.non_field_errors %}<div class="alert alert-danger">{{ e }}</div>{% endfor %}
+      <div class="row g-3">{% for f in contract %}<div class="{% if f.name == 'position' %}col-12{% else %}col-sm-6{% endif %}">
+        <label class="form-label fw-semibold" for="{{ f.id_for_label }}">{{ f.label|capfirst }}</label>{{ f }}
+        {% if f.help_text %}<div class="form-text">{{ f.help_text }}</div>{% endif %}{% for e in f.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>{% endfor %}</div>
+      <p class="form-text mt-3 mb-0">La CNSS salariale (9,18 %) est retenue automatiquement sur chaque fiche de paie.</p>
+    </div></div></div>
+  </div>
+  <div class="mt-3"><button class="btn btn-primary btn-lg"><i class="bi bi-check2"></i>Enregistrer</button></div>
+</form>
+{% endblock %}

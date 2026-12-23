@@ -6,21 +6,24 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import authenticate, get_user_model, login, logout
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.forms import PasswordChangeForm
 from django.contrib.auth.hashers import check_password, make_password
+from django.core.cache import cache
 from django.core.exceptions import PermissionDenied
+from django.db.models import Q
 from django.core.mail import send_mail
-from django.http import Http404, JsonResponse
-from django.shortcuts import redirect, render
+from django.http import JsonResponse
 from django.urls import reverse
+from django.shortcuts import redirect, render
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from . import crud
 from .decorators import role_required
-from .forms import (LoginForm, ResetStep1Form, ResetStep2Form, ResetStep3Form,
+from .forms import (LoginForm, ProfileForm, ResetStep1Form, ResetStep2Form, ResetStep3Form,
                     SignupForm, UserAdminForm)
-from .spaces import SPACES
 from .models import (ROLE_ADMIN, ROLE_CHEF, ROLE_CLEANER, ROLE_CLIENT,
-                     ROLE_RECEPTIONIST, Notification)
+                     ROLE_RECEPTIONIST, STAFF_ROLES)
 
 User = get_user_model()
 RESET_KEY = 'pwd_reset'
@@ -41,84 +44,94 @@ def _bootstrapify(form):
 
 
 def home(request):
-    from django.db.models import Count, Min
-    from gestion_hotel.models import Event
-    from gestion_repas.models import Menu
-    from gestion_rooms.models import Room
+    """Vitrine publique du groupe : ses hôtels et les prochains événements."""
+    from django.db.models import Count, Q as Q_
+    from gestion_hotel.models import Event, Hotel
     from django.utils import timezone
 
-    kinds = {(r['category'], r['capacity']): r for r in
-             Room.objects.values('category', 'capacity').annotate(n=Count('id'), price=Min('price_per_night'))}
-    room_types = []
-    labels = dict(Room.CATEGORY_CHOICES)
-    shown = {(Room.NORMAL, 2), (Room.NORMAL, 3), (Room.VIP, 2), (Room.VIP, 3)} | set(kinds)
-    for cat, _ in Room.CATEGORY_CHOICES:
-        for cap, _ in Room.CAPACITY_CHOICES:
-            if (cat, cap) not in shown:
-                continue
-            k = kinds.get((cat, cap))
-            room_types.append({'category': cat, 'label': labels[cat], 'capacity': cap,
-                               'price': k['price'] if k else None, 'count': k['n'] if k else 0})
+    hotels = list(Hotel.objects.filter(completed_step__gte=3)
+                  .prefetch_related('gallery', 'amenities', 'plans', 'type_details')
+                  .annotate(n_events=Count('events', filter=Q_(events__start__gte=timezone.now()), distinct=True)))
+    for h in hotels:
+        h.cover = h.cover_url()
+        h.price_from = h.min_price()
+    hotels.sort(key=lambda h: (not h.cover, -h.n_events, -h.stars, h.name))
+    # l'hôtel mis en avant : le premier qui a une photo (sinon le premier tout court)
+    featured = next((h for h in hotels if h.cover), hotels[0] if hotels else None)
+    events = (Event.objects.filter(start__gte=timezone.now(), hotel__completed_step__gte=3)
+              .select_related('hotel').order_by('start')[:3])
     return render(request, 'home.html', {
-        'room_types': room_types,
-        'events': Event.objects.filter(start__gte=timezone.now())[:3],
-        'menu': Menu.objects.filter(date=timezone.localdate())[:6],
-        'n_rooms': Room.objects.count(),
-        'n_available': Room.objects.filter(status=Room.AVAILABLE).count(),
-        'n_vip': Room.objects.filter(category=Room.VIP).count(),
-        'n_staff': User.objects.exclude(role__in=[ROLE_CLIENT]).count(),
-        'n_clients': User.objects.filter(role=ROLE_CLIENT).count(),
+        'hotels': hotels[:6], 'n_hotels': len(hotels), 'events': events, 'featured': featured,
+        'n_rooms': sum(h.total_rooms for h in hotels),
+        'cities': sorted({h.city for h in hotels}),
     })
 
 
-def espace(request, slug):
-    """Carte de connexion d'un espace, avec bascule vers l'inscription."""
-    space = SPACES.get(slug)
-    if space is None:
-        raise Http404
-    if request.user.is_authenticated:
-        return redirect('dashboard')
-    # comptes administrateur : jamais d'inscription publique (createsuperuser ou un super-admin)
-    can_signup = space['role'] == ROLE_CLIENT or (settings.ALLOW_STAFF_SIGNUP and space['role'] != ROLE_ADMIN)
-    pane = 'login'
-    login_form = _bootstrapify(LoginForm())
-    signup_form = _bootstrapify(SignupForm())
+# ---------------------------------------------------------------- connexion unique (tous les rôles)
+LOGIN_MAX_FAILS = 5
+LOGIN_LOCK_SECONDS = 15 * 60
 
-    if request.method == 'POST':
-        action = request.POST.get('action')
-        if action == 'signup' and can_signup:
-            pane = 'signup'
-            data = request.POST.copy()
-            data['role'] = space['role']          # le rôle est imposé par l'espace
-            signup_form = SignupForm(data)
-            if signup_form.is_valid():
-                signup_form.save()
-                messages.success(request, 'Compte créé. Connectez-vous.')
-                return redirect(f"{reverse('espace', args=[slug])}#login")
-            _bootstrapify(signup_form)
-        else:
-            login_form = LoginForm(request.POST)
-            if login_form.is_valid():
-                user = authenticate(request, username=login_form.cleaned_data['identifier'],
-                                    password=login_form.cleaned_data['password'])
-                if user is None:
-                    login_form.add_error(None, 'E-mail / CIN ou mot de passe incorrect.')
-                elif user.role != space['role']:
-                    login_form.add_error(None, f"Ce compte n'appartient pas à l'{space['title']}.")
-                else:
-                    login(request, user)
-                    return redirect('dashboard')
-            _bootstrapify(login_form)
 
-    signup_fields = [f for f in signup_form if f.name != 'role']
-    return render(request, 'account/espace.html', {
-        'space': space, 'login_form': login_form, 'signup_form': signup_form,
-        'signup_fields': signup_fields, 'can_signup': can_signup, 'pane': pane})
+def _fail_key(request, identifier):
+    ip = request.META.get('REMOTE_ADDR', '')
+    return f'login-fails:{identifier.strip().lower()}:{ip}'
+
+
+def _safe_next(request):
+    nxt = request.POST.get('next') or request.GET.get('next') or ''
+    if nxt and url_has_allowed_host_and_scheme(nxt, allowed_hosts={request.get_host()}):
+        return nxt
+    return ''
+
+
+def _auth_photo():
+    """Une vraie photo d'hôtel du groupe pour illustrer les pages de connexion."""
+    from gestion_hotel.models import HotelImage
+    img = HotelImage.objects.filter(hotel__completed_step__gte=3).order_by('pk').first()
+    return img.image.url if img else ''
 
 
 def login_view(request):
-    """Ancienne URL de connexion : renvoie vers l'accueil."""
-    return redirect('home')
+    """Une seule page de connexion : chacun arrive ensuite dans SON espace selon son rôle."""
+    if request.user.is_authenticated:
+        return redirect('dashboard')
+    form = LoginForm(request.POST or None)
+    if request.method == 'POST' and form.is_valid():
+        ident = form.cleaned_data['identifier']
+        key = _fail_key(request, ident)
+        if cache.get(key, 0) >= LOGIN_MAX_FAILS:
+            form.add_error(None, 'Trop de tentatives. Réessayez dans 15 minutes ou réinitialisez '
+                                 'votre mot de passe.')
+        else:
+            user = authenticate(request, username=ident, password=form.cleaned_data['password'])
+            if user is None:
+                cache.set(key, cache.get(key, 0) + 1, LOGIN_LOCK_SECONDS)
+                form.add_error(None, 'E-mail / CIN ou mot de passe incorrect.')
+            else:
+                cache.delete(key)
+                login(request, user)
+                return redirect(_safe_next(request) or 'dashboard')
+    return render(request, 'account/login.html', {'form': _bootstrapify(form), 'next': _safe_next(request),
+                                                  'auth_photo': _auth_photo()})
+
+
+def signup_view(request):
+    """Inscription publique : compte CLIENT uniquement, connecté directement."""
+    if request.user.is_authenticated:
+        return redirect('dashboard')
+    form = SignupForm(request.POST or None)
+    if request.method == 'POST' and form.is_valid():
+        user = form.save()
+        login(request, user, backend='account.backends.EmailOrCinBackend')
+        messages.success(request, f'Compte créé. Bienvenue {user.prenom}.')
+        return redirect(_safe_next(request) or 'client_hotels')
+    return render(request, 'account/signup.html', {'form': _bootstrapify(form), 'next': _safe_next(request),
+                                                   'auth_photo': _auth_photo()})
+
+
+def espace(request, slug):
+    """Anciennes adresses « /espace/<rôle>/ » : il n'y a plus qu'une page de connexion."""
+    return redirect('login')
 
 
 @require_POST
@@ -162,7 +175,7 @@ def reset_step1(request):
                 # Aide au développement uniquement : le code est aussi dans la console du serveur.
                 messages.warning(request, f'[Mode développement] Votre code : {code}')
             return redirect('reset_step2')
-    return render(request, 'account/reset_step1.html', {'form': _bootstrapify(form)})
+    return render(request, 'account/reset_step1.html', {'auth_photo': _auth_photo(), 'form': _bootstrapify(form)})
 
 
 def reset_step2(request):
@@ -188,7 +201,7 @@ def reset_step2(request):
         request.session[RESET_KEY] = state
         form.add_error('code', 'Code incorrect.')
     user = User.objects.filter(pk=state['uid']).only('email').first()
-    return render(request, 'account/reset_step2.html', {
+    return render(request, 'account/reset_step2.html', {'auth_photo': _auth_photo(), 
         'form': _bootstrapify(form), 'masked_email': _mask_email(user.email) if user else ''})
 
 
@@ -214,45 +227,61 @@ def reset_step3(request):
         login(request, user, backend='account.backends.EmailOrCinBackend')
         messages.success(request, f'Mot de passe modifié. Bienvenue {user.prenom} !')
         return redirect('dashboard')
-    return render(request, 'account/reset_step3.html', {'form': _bootstrapify(form)})
+    return render(request, 'account/reset_step3.html', {'auth_photo': _auth_photo(), 'form': _bootstrapify(form)})
 
 
 # ---------------------------------------------------------------- tableaux de bord
 DASHBOARD_ROLES = {
     ROLE_CLIENT: 'client', ROLE_ADMIN: 'admin', ROLE_RECEPTIONIST: 'receptionist',
-    ROLE_CLEANER: 'cleaner', ROLE_CHEF: 'chef',
+    ROLE_CLEANER: 'cleaner', ROLE_CHEF: 'chef', 'rh': 'rh',
 }
 
 
 @login_required
 def dashboard(request):
-    """Un tableau de bord différent pour chaque rôle."""
-    from gestion_hotel.models import Event, Hotel
+    """Un tableau de bord par rôle, centré sur ce que la personne fait aujourd'hui."""
+    from decimal import Decimal
+    from gestion_hotel.models import Hotel
     from gestion_repas.models import Menu, StockProduct
     from gestion_rooms import services
     from gestion_rooms.models import CleaningTask, Invoice, Reservation, Room
-    from django.db.models import F
+    from django.db.models import F, Sum
     from django.utils import timezone
+    from account.templatetags.ui import tnd
 
     user, today = request.user, timezone.localdate()
     role = user.role
-    stats = []
-    extra_ctx = {}
+    stats, ctx = [], {}
     if role == ROLE_ADMIN:
-        stats = [
-            ('Mes hôtels', Hotel.objects.filter(owner=user, completed_step__gte=3).count()),
-            ('Utilisateurs', User.objects.count()),
-            ('Clients', User.objects.filter(role=ROLE_CLIENT).count()),
-            ('Employés', User.objects.exclude(role__in=[ROLE_CLIENT, ROLE_ADMIN]).count()),
-            ('Chambres', Room.objects.count()),
-            ('Chambres VIP', Room.objects.filter(category=Room.VIP).count()),
-            ('Événements à venir', Event.objects.filter(start__gte=timezone.now()).count()),
-        ]
+        month_start = today.replace(day=1)
+        rows = []
+        for h in user.managed_hotels().filter(completed_step__gte=3).order_by('name'):
+            res = Reservation.objects.filter(room__hotel=h)
+            revenue = (Invoice.objects.filter(reservation__room__hotel=h, status=Invoice.PAID,
+                                              paid_at__date__gte=month_start)
+                       .aggregate(t=Sum('amount'))['t'] or Decimal(0))
+            rooms = h.rooms.count()
+            in_house = res.filter(status=Reservation.CHECKED_IN).count()
+            rows.append({'hotel': h, 'rooms': rooms, 'in_house': in_house,
+                         'occupancy': round(100 * in_house / rooms) if rooms else 0,
+                         'arrivals': res.filter(status=Reservation.CONFIRMED, check_in=today).count(),
+                         'late': res.filter(status=Reservation.CONFIRMED, check_in__lt=today).count(),
+                         'pending': len(services.pending_claims(h.pk)),
+                         'revenue': revenue, 'staff': h.staff.filter(is_active=True).count(),
+                         'rh': h.staff.filter(role='rh', is_active=True).first()})
+        total_rooms = sum(r['rooms'] for r in rows)
+        total_in = sum(r['in_house'] for r in rows)
+        stats = [('Hôtels', len(rows)),
+                 ('Taux d\'occupation', f"{round(100 * total_in / total_rooms) if total_rooms else 0} %"),
+                 ('Demandes à traiter', sum(r['pending'] for r in rows)),
+                 ('Encaissé ce mois', tnd(sum((r['revenue'] for r in rows), Decimal(0)), 0))]
+        ctx = {'hotel_rows': rows, 'drafts': user.managed_hotels().filter(completed_step__lt=3)}
     elif role == ROLE_RECEPTIONIST:
-        mine = Reservation.objects.filter(room__hotel_id=user.hotel_id)
+        mine = Reservation.objects.filter(room__hotel_id=user.hotel_id).select_related('client', 'room')
         stats = [
-            ('Réservations réclamées', len(services.pending_claims(user.hotel_id)) if user.hotel_id else 0),
-            ('Arrivées attendues', mine.filter(status=Reservation.CONFIRMED, check_in__lte=today).count()),
+            ('Demandes à traiter', len(services.pending_claims(user.hotel_id)) if user.hotel_id else 0),
+            ('Arrivées attendues', mine.filter(status=Reservation.CONFIRMED, check_in=today).count()),
+            ('Arrivées en retard', mine.filter(status=Reservation.CONFIRMED, check_in__lt=today).count()),
             ('Départs du jour', mine.filter(status=Reservation.CHECKED_IN, check_out__lte=today).count()),
             ('Séjours en cours', mine.filter(status=Reservation.CHECKED_IN).count()),
             ('Factures impayées', Invoice.objects.filter(
@@ -260,51 +289,87 @@ def dashboard(request):
             ('Chambres disponibles', Room.objects.filter(
                 hotel_id=user.hotel_id, status=Room.AVAILABLE).count()),
         ]
+        ctx = {'arrivals': mine.filter(status=Reservation.CONFIRMED, check_in=today).order_by('room__number')[:8],
+               'departures': mine.filter(status=Reservation.CHECKED_IN, check_out__lte=today)
+               .order_by('room__number')[:8]}
+    elif role == 'rh':
+        from gestion_rh.views import hr_summary
+        hr = hr_summary(user)
+        stats = [('Employés actifs', hr['active']), ('Absents aujourd\'hui', len(hr['away'])),
+                 ('Congés à valider', len(hr['pending'])),
+                 ('Paie du mois (net)', tnd(hr['payroll_total'], 0))]
+        ctx = {'hr': hr}
     elif role == ROLE_CLEANER:
         services.notify_due_cleaning()
-        mine = CleaningTask.objects.for_cleaner(user)
+        mine = CleaningTask.objects.for_cleaner(user).select_related('room')
         stats = [
             ('À nettoyer', mine.filter(status=CleaningTask.PENDING).count()),
-            ('En retard', mine.filter(status=CleaningTask.PENDING,
-                                      scheduled_for__lte=timezone.now()).count()),
+            ('En retard', mine.filter(status=CleaningTask.PENDING, scheduled_for__lte=timezone.now()).count()),
             ('Déjà nettoyées', mine.filter(status=CleaningTask.DONE).count()),
         ]
+        ctx = {'tasks': mine.filter(status=CleaningTask.PENDING).order_by('scheduled_for')[:12],
+               'now': timezone.now()}
     elif role == ROLE_CHEF:
-        today_menus = Menu.objects.filter(date=today)
-        low_stock = StockProduct.objects.filter(quantity__lte=F('threshold'))
-        stock_by_cat = [
-            {
-                'key': key,
-                'label': label,
-                'total': StockProduct.objects.filter(category=key).count(),
-                'low': low_stock.filter(category=key).count(),
-            }
-            for key, label in StockProduct.CATEGORY_CHOICES
-        ]
+        menus = Menu.objects.filter(hotel_id=user.hotel_id)
+        stock = StockProduct.objects.filter(hotel_id=user.hotel_id)
+        today_menus = menus.filter(date=today)
+        low_stock = stock.filter(quantity__lte=F('threshold'))
         stats = [
             ('Plats aujourd\'hui', today_menus.count()),
-            ('Tous les plats', Menu.objects.count()),
-            ('Produits en stock', StockProduct.objects.count()),
+            ('Tous les plats', menus.count()),
+            ('Produits en stock', stock.count()),
             ('Alertes stock bas', low_stock.count()),
         ]
-        extra_ctx = {
+        ctx = {
             'chef_today_menus': today_menus[:8],
             'chef_low_stock': low_stock[:6],
-            'chef_recent_stock': StockProduct.objects.order_by('-updated_at')[:6],
-            'chef_stock_by_cat': stock_by_cat,
+            'chef_recent_stock': stock.order_by('-updated_at')[:6],
+            'chef_stock_by_cat': [{'key': key, 'label': label, 'total': stock.filter(category=key).count(),
+                                   'low': low_stock.filter(category=key).count()}
+                                  for key, label in StockProduct.CATEGORY_CHOICES],
         }
     else:
+        mine = Reservation.objects.filter(client=user)
+        upcoming = (mine.filter(check_out__gte=today)
+                    .exclude(status__in=[Reservation.CANCELLED, Reservation.REFUSED, Reservation.CHECKED_OUT])
+                    .select_related('room__hotel').order_by('check_in'))
+        unpaid = Invoice.objects.filter(reservation__client=user, status=Invoice.UNPAID)
         stats = [
-            ('Mes réservations', Reservation.objects.filter(client=user).count()),
-            ('Séjours à venir', Reservation.objects.filter(
-                client=user, check_in__gte=today).exclude(
-                    status__in=[Reservation.CANCELLED, Reservation.REFUSED]).count()),
-            ('Factures impayées', Invoice.objects.filter(
-                reservation__client=user, status=Invoice.UNPAID).count()),
+            ('Mes réservations', mine.count()),
+            ('Séjours à venir', upcoming.count()),
+            ('Factures impayées', unpaid.count()),
         ]
-    notes = list(user.notifications.filter(is_read=False)[:10])
+        nxt = upcoming.first()
+        ctx = {'upcoming': upcoming[:6], 'unpaid_total': unpaid.aggregate(t=Sum('amount'))['t'] or 0,
+               'next_stay': nxt, 'next_cover': nxt.room.hotel.cover_url() if nxt and nxt.room.hotel_id else '',
+               'next_days': (nxt.check_in - today).days if nxt else None,
+               'past': mine.filter(status=Reservation.CHECKED_OUT).count(),
+               'hotels': Hotel.objects.filter(completed_step__gte=3).count()}
+    notes = list(user.notifications.filter(is_read=False)[:6])
     return render(request, f'dashboards/{DASHBOARD_ROLES.get(role, "client")}.html',
-                  {'stats': stats, 'notes': notes, **extra_ctx})
+                  {'stats': stats, 'notes': notes, 'today': today, **ctx})
+
+
+# ---------------------------------------------------------------- mon compte (tous les rôles)
+@login_required
+def profile(request):
+    """Chacun corrige son nom et son téléphone et change son mot de passe.
+    L'e-mail et le CIN servent à se connecter et à réinitialiser le mot de passe : non modifiables ici."""
+    user = request.user
+    info = ProfileForm(request.POST if request.POST.get('action') == 'info' else None, instance=user)
+    pwd = PasswordChangeForm(user, request.POST if request.POST.get('action') == 'password' else None)
+    if request.method == 'POST':
+        if request.POST.get('action') == 'info' and info.is_valid():
+            info.save()
+            messages.success(request, 'Profil mis à jour.')
+            return redirect('profile')
+        if request.POST.get('action') == 'password' and pwd.is_valid():
+            from django.contrib.auth import update_session_auth_hash
+            update_session_auth_hash(request, pwd.save())
+            messages.success(request, 'Mot de passe modifié.')
+            return redirect('profile')
+    return render(request, 'account/profile.html', {
+        'info': _bootstrapify(info), 'pwd': crud.bootstrapify(pwd)})
 
 
 # ---------------------------------------------------------------- notifications
@@ -336,20 +401,31 @@ def notifications_poll(request):
 
 
 # ---------------------------------------------------------------- admin : gestion des utilisateurs
+def _user_scope(admin):
+    """Super-administrateur : tout le monde. Administrateur : lui-même et le personnel de SES hôtels."""
+    if admin.is_superuser:
+        return User.objects.all()
+    return User.objects.filter(Q(pk=admin.pk) | Q(role__in=STAFF_ROLES, hotel__in=admin.managed_hotels()))
+
+
 @role_required(ROLE_ADMIN)
 def user_list(request):
-    qs = User.objects.select_related('hotel')
+    qs = _user_scope(request.user).select_related('hotel')
     role = request.GET.get('role')
     if role:
         qs = qs.filter(role=role)
     return crud.list_page(
-        request, title='Gestion des utilisateurs', queryset=qs, base_name='user',
+        request, title='Équipe' if not request.user.is_superuser else 'Utilisateurs',
+        subtitle='Le personnel de vos hôtels' if not request.user.is_superuser else 'Tous les comptes du groupe',
+        queryset=qs, base_name='user', add_label='Ajouter un membre',
         columns=[('CIN', lambda u: u.cin), ('Nom', lambda u: u.full_name),
                  ('E-mail', lambda u: u.email), ('Téléphone', lambda u: u.telephone),
-                 ('Rôle', lambda u: u.get_role_display()),
+                 ('Rôle', lambda u: u.role_label),
                  ('Hôtel', lambda u: u.hotel.name if u.hotel_id else '—'),
                  ('Actif', lambda u: 'Oui' if u.is_active else 'Non')],
-        filters={'name': 'role', 'value': role, 'choices': User._meta.get_field('role').choices})
+        filters={'name': 'role', 'value': role,
+                 'choices': [c for c in User._meta.get_field('role').choices
+                             if request.user.is_superuser or c[0] in STAFF_ROLES]})
 
 
 @role_required(ROLE_ADMIN)
@@ -366,7 +442,7 @@ def _protected_admin(request, target):
 @role_required(ROLE_ADMIN)
 def user_edit(request, pk):
     from django.shortcuts import get_object_or_404
-    target = get_object_or_404(User, pk=pk)
+    target = get_object_or_404(_user_scope(request.user), pk=pk)
     if _protected_admin(request, target):
         raise PermissionDenied
     return crud.form_page(request, form_class=UserAdminForm, title='Modifier l\'utilisateur',
@@ -376,11 +452,30 @@ def user_edit(request, pk):
 
 @role_required(ROLE_ADMIN)
 def user_delete(request, pk):
+    from django.shortcuts import get_object_or_404
     if pk == request.user.pk:
         messages.error(request, 'Vous ne pouvez pas supprimer votre propre compte.')
         return redirect('user_list')
-    target = User.objects.filter(pk=pk).first()
-    if target is not None and _protected_admin(request, target):
+    target = get_object_or_404(_user_scope(request.user), pk=pk)
+    if _protected_admin(request, target):
         raise PermissionDenied
+    if _has_history(target):
+        # supprimer effacerait ses réservations, factures ou fiches de paie : on désactive le compte
+        if request.method == 'POST':
+            target.is_active = False
+            target.save(update_fields=['is_active'])
+            messages.success(request, f'{target.full_name} ne peut plus se connecter. Son historique '
+                                      '(réservations, factures, paie) est conservé.')
+            return redirect('user_list')
+        return render(request, 'crud/confirm_delete.html', {
+            'object_label': f'{target.full_name} ({target.email})', 'back_url': reverse('user_list'),
+            'deactivate': True})
     return crud.delete_page(request, model=User, pk=pk, success_url='user_list',
+                            queryset=_user_scope(request.user),
                             label=lambda u: f'{u.full_name} ({u.email})')
+
+
+def _has_history(user):
+    from gestion_rh.models import Payslip
+    return (user.reservations.exists() or user.bookings.exists() or user.hotels.exists()
+            or Payslip.objects.filter(user=user).exists())

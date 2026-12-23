@@ -9,6 +9,7 @@ urlpatterns = [
     path('admin/add/', v.room_add, name='room_add'),
     path('admin/<int:pk>/edit/', v.room_edit, name='room_edit'),
     path('admin/<int:pk>/delete/', v.room_delete, name='room_delete'),
+    path('<int:pk>/', v.room_detail, name='room_detail'),
     # réceptionniste
     path('availability/', v.room_availability, name='room_availability'),
     path('<int:pk>/mark-available/', v.room_mark, {'status': 'available'}, name='room_mark_available'),
@@ -25,6 +26,7 @@ urlpatterns = [
     path('reservations/<int:pk>/checkin/', v.reservation_checkin, name='reservation_checkin'),
     path('reservations/<int:pk>/checkout/', v.reservation_checkout, name='reservation_checkout'),
     path('reservations/<int:pk>/cancel/', v.reservation_cancel, name='reservation_cancel'),
+    path('reservations/<int:pk>/no-show/', v.reservation_noshow, name='reservation_noshow'),
     path('invoices/', v.invoice_list, name='invoice_list'),
     path('invoices/add/', v.invoice_add, name='invoice_add'),
     path('invoices/<int:pk>/edit/', v.invoice_edit, name='invoice_edit'),

@@ -247,6 +247,7 @@ from gestion_rooms import services as room_services
 from gestion_rooms.models import Booking, Invoice, Reservation
 
 
+@override_settings(MEDIA_ROOT=TMP_MEDIA)          # les photos de test ne vont pas dans media/
 class ClientBookingTests(TestCase):
     def setUp(self):
         self.owner = make_admin(1)
@@ -288,13 +289,13 @@ class ClientBookingTests(TestCase):
         r = self.book()
         self.assertRedirects(r, reverse('client_reservations'))
         b = Booking.objects.get()
-        # 4 personnes - 1 enfant < 11 ans = 3 payantes ; 2 nuits
-        # normale 100×2×3=600 ; VIP 200×2×3=1200 ; piscine 100
-        self.assertEqual(b.total, Decimal('1900.00'))
+        # une chambre se paie à la nuit, quel que soit le nombre d'occupants (BUG-01 corrigé) :
+        # normale 100×2=200 ; VIP 200×2=400 ; piscine 100 (par séjour)
+        self.assertEqual(b.total, Decimal('700.00'))
         self.assertEqual(b.children_ages, [5, 14])
         lines = list(b.reservations.order_by('id'))
         self.assertEqual([x.room.category for x in lines], ['normal', 'vip'])
-        self.assertEqual([x.price_override for x in lines], [Decimal('700.00'), Decimal('1200.00')])
+        self.assertEqual([x.price_override for x in lines], [Decimal('300.00'), Decimal('400.00')])
         self.assertEqual(sum(x.total for x in lines), b.total)
         self.assertTrue(all(x.status == Reservation.PENDING for x in lines))
 
@@ -303,8 +304,8 @@ class ClientBookingTests(TestCase):
         self.book(services=[self.resto.pk, self.foreign_service.pk], rooms_count=1, room_type=['normal'],
                   persons=3, children_count=1, child_age=['5'])
         b = Booking.objects.get()
-        # 100 × 2 nuits × 2 payantes = 400 + restaurant 50 × 2 ; le service d'un autre hôtel est ignoré
-        self.assertEqual(b.total, Decimal('500.00'))
+        # chambre 100 × 2 nuits = 200 + restaurant 50 × 2 payantes = 100 ; le service d'un autre hôtel est ignoré
+        self.assertEqual(b.total, Decimal('300.00'))
         self.assertEqual([e['name'] for e in b.extras], ['Restaurant'])
 
     def test_room_capacity_is_enforced(self):
@@ -317,7 +318,20 @@ class ClientBookingTests(TestCase):
     def test_no_children_all_pay(self):
         self.book(has_children='', children_count='', child_age=[], persons=2, rooms_count=1,
                   room_type=['vip'], services=[])
-        self.assertEqual(Booking.objects.get().total, Decimal('800.00'))   # 200 × 2 nuits × 2
+        self.assertEqual(Booking.objects.get().total, Decimal('400.00'))   # 200 × 2 nuits
+
+    def test_meal_plan_supplement_is_added_per_room_and_night(self):
+        from .models import BookingPlan
+        half = BookingPlan.objects.create(hotel=self.hotel, name='Demi-pension', supplement=Decimal('35'))
+        BookingPlan.objects.create(hotel=self.hotel, name='Logement seul', supplement=0)
+        self.book(has_children='', children_count='', child_age=[], persons=4, rooms_count=2,
+                  room_type=['normal', 'vip'], services=[], plan=half.pk)
+        b = Booking.objects.get()
+        # (100 + 35) × 2 + (200 + 35) × 2 = 270 + 470
+        self.assertEqual((b.total, b.plan), (Decimal('740.00'), half))
+        r = self.book(has_children='', children_count='', child_age=[], persons=2, rooms_count=1,
+                      room_type=['vip'], services=[])
+        self.assertEqual(r.status_code, 200)                       # formule obligatoire quand l'hôtel en propose
 
     def test_reception_flow_invoices_sum_to_total(self):
         self.book()
@@ -362,26 +376,38 @@ class ClientBookingTests(TestCase):
         for mode in ('cards', 'list'):
             r = self.client.get(reverse('client_hotels') + f'?view={mode}')
             self.assertContains(r, 'Sea Palace')
-            self.assertContains(r, '+21671123456')
+            self.assertContains(r, 'Hammamet')
             self.assertNotContains(r, 'Brouillon')
-            self.assertContains(r, reverse('client_hotel_book', args=[self.hotel.pk]))
             self.assertContains(r, reverse('client_hotel_detail', args=[self.hotel.pk]))
         r = self.client.get(reverse('client_hotel_detail', args=[self.hotel.pk]))
         self.assertContains(r, 'Face à la mer.')
+        self.assertContains(r, '+21671123456')
+        self.assertContains(r, reverse('client_hotel_book', args=[self.hotel.pk]))
         self.assertEqual(self.client.get(reverse('client_hotel_detail', args=[draft.pk])).status_code, 404)
         self.assertEqual(self.client.get(reverse('client_hotel_book', args=[draft.pk])).status_code, 404)
         self.assertContains(self.client.get(reverse('client_hotel_book', args=[self.hotel.pk])), 'Piscine')
+        # le catalogue est public (on choisit avant de créer un compte) ; seul un client réserve
         self.client.force_login(self.owner)
-        self.assertEqual(self.client.get(reverse('client_hotels')).status_code, 403)
+        self.assertEqual(self.client.get(reverse('client_hotels')).status_code, 200)
+        self.assertEqual(self.client.get(reverse('client_hotel_book', args=[self.hotel.pk])).status_code, 403)
+        self.client.logout()
+        self.assertEqual(self.client.get(reverse('client_hotel_detail', args=[self.hotel.pk])).status_code, 200)
+        r = self.client.get(reverse('client_hotel_book', args=[self.hotel.pk]))
+        self.assertRedirects(r, reverse('login') + '?next=' + reverse('client_hotel_book', args=[self.hotel.pk]),
+                             fetch_redirect_response=False)
 
-    def test_slides_carousel_two_seconds(self):
-        self.hotel.gallery.create(image=png('g.png'))
+    def test_gallery_mosaic_and_room_photos(self):
+        """Les photos de l'hôtel en mosaïque (visionneuse sans défilement automatique) ; la photo de chaque
+        type de chambre sur sa carte."""
+        g = self.hotel.gallery.create(image=png('g.png'))
         self.hotel.image_vip = png('v.png')
         self.hotel.save()
-        r = self.client.get(reverse('client_hotels'))
-        self.assertContains(r, 'data-bs-interval="2000"')
+        r = self.client.get(reverse('client_hotel_detail', args=[self.hotel.pk]))
+        self.assertContains(r, g.image.url)
+        self.assertContains(r, self.hotel.image_vip.url)
+        self.assertContains(r, 'data-bs-interval="false"')
+        self.assertContains(r, reverse('client_room_type', args=[self.hotel.pk, 'vip']))
         self.assertEqual(len(self.hotel.slides()), 2)
-        self.assertEqual(self.hotel.slides()[1]['caption'], 'Chambre VIP')
 
 
 
@@ -438,7 +464,7 @@ class ReceptionClaimsTests(TestCase):
         self.book(self.hotel_a)          # 1 demande (2 chambres)
         self.book(self.hotel_b)
         r = self.as_(self.recep_a).get(reverse('dashboard'))
-        self.assertIn(('Réservations réclamées', 1), r.context['stats'])
+        self.assertIn(('Demandes à traiter', 1), r.context['stats'])
 
     # ---- liste des réclamées
     def test_claimed_list_only_own_hotel(self):
@@ -560,12 +586,18 @@ class ReceptionClaimsTests(TestCase):
         r = c.post(reverse('user_add'), self.user_data(hotel=foreign.pk))
         self.assertEqual(r.status_code, 200)
         self.assertFalse(User.objects.filter(email='new@service.com').exists())
-        # un employé non réceptionniste n'a pas d'hôtel
+        # tout le personnel (réception, cuisine, ménage) reste rattaché à SON hôtel
         c.post(reverse('user_edit', args=[self.recep_a.pk]), self.user_data(
             cin=self.recep_a.cin, email=self.recep_a.email, role='cleaner', password=''))
         self.recep_a.refresh_from_db()
-        self.assertEqual(self.recep_a.role, 'cleaner')
-        self.assertIsNone(self.recep_a.hotel)
+        self.assertEqual((self.recep_a.role, self.recep_a.hotel), ('cleaner', self.hotel_a))
+        r = c.post(reverse('user_edit', args=[self.recep_a.pk]), self.user_data(
+            cin=self.recep_a.cin, email=self.recep_a.email, role='chef', hotel='', password=''))
+        self.assertContains(r, "Choisissez l&#x27;hôtel où travaille cet employé")
+        # un administrateur ordinaire ne crée que du personnel, pas de clients ni d'administrateurs
+        r = c.post(reverse('user_add'), self.user_data(role='client', hotel=''))
+        self.assertEqual(r.status_code, 200)
+        self.assertFalse(User.objects.filter(email='new@service.com').exists())
 
     # ---- dates / durée automatique
     def test_booking_page_has_two_dates_and_auto_duration(self):

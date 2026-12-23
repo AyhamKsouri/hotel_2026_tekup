@@ -11,9 +11,13 @@ from .models import Menu, StockProduct
 class MenuForm(forms.ModelForm):
     class Meta:
         model = Menu
+        # pas de prix ici : les plats du menu sont compris dans la formule (choix de l'équipe cuisine)
         fields = ['date', 'name', 'category', 'description', 'image']
+        help_texts = {'name': 'Commencez à taper : les plats déjà servis sont proposés.'}
         widgets = {
             'date': DateInput(),
+            'name': forms.TextInput(attrs={'list': 'dish-names', 'autocomplete': 'off'}),
+
             'description': forms.Textarea(attrs={'rows': 2, 'placeholder': 'Ingrédients, accompagnement, allergènes…'}),
             'image': forms.ClearableFileInput(attrs={'accept': 'image/*'}),
         }

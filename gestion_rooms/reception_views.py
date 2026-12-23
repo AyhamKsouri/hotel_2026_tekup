@@ -18,7 +18,7 @@ from account.models import ROLE_ADMIN, ROLE_CLIENT, ROLE_RECEPTIONIST
 from . import services
 from .models import Invoice, Reservation, Room
 from .reception_forms import ClientProfileForm, ReservationEditForm, WalkInForm
-from .views import _invoices, _reservations, _rooms, front_desk, safe_next
+from .views import _invoices, _reservations, _rooms, front_desk, reservation_query, safe_next
 
 User = get_user_model()
 EDITABLE = (Reservation.PENDING, Reservation.CONFIRMED, Reservation.CHECKED_IN)
@@ -29,17 +29,39 @@ reception_only = front_desk(roles=(ROLE_RECEPTIONIST,))
 
 
 # ================================================================ journée
+TODAY_TABS = [  # (clé, libellé, icône)
+    ('arrivals', 'Arrivées du jour', 'bi-box-arrow-in-right'),
+    ('late', 'En retard', 'bi-clock-history'),
+    ('departures', 'Départs', 'bi-box-arrow-right'),
+    ('in_house', 'En séjour', 'bi-house-door'),
+]
+
+
 @reception_only
 def reception_today(request):
-    """Arrivées attendues, départs prévus et clients présents, avec check-in / check-out en un clic."""
+    """La journée de la réception, en onglets : arrivées du jour, arrivées en retard (à faire entrer
+    ou à déclarer absentes), départs, clients en séjour. Recherche et pagination : même un hôtel plein
+    de 300 chambres reste lisible."""
     today = timezone.localdate()
-    qs = _reservations(request.user).select_related('client', 'room', 'invoice').order_by('room__number')
-    return render(request, 'reception/today.html', {
-        'today': today,
-        'arrivals': qs.filter(status=Reservation.CONFIRMED, check_in__lte=today),
+    qs = _reservations(request.user).select_related('client', 'room', 'invoice', 'booking').order_by('room__number')
+    lists = {
+        'arrivals': qs.filter(status=Reservation.CONFIRMED, check_in=today),
+        'late': qs.filter(status=Reservation.CONFIRMED, check_in__lt=today),
         'departures': qs.filter(status=Reservation.CHECKED_IN, check_out__lte=today),
         'in_house': qs.filter(status=Reservation.CHECKED_IN, check_out__gt=today),
+    }
+    counts = {k: v.count() for k, v in lists.items()}
+    tab = request.GET.get('tab')
+    if tab not in lists:     # par défaut : le premier onglet qui a du travail
+        tab = next((k for k, *_ in TODAY_TABS if counts[k]), 'arrivals')
+    q = (request.GET.get('q') or '').strip()
+    items = lists[tab].filter(reservation_query(q)) if q else lists[tab]
+    page, page_query = crud.paginate(request, items, per_page=30)
+    return render(request, 'reception/today.html', {
+        'today': today, 'tab': tab, 'q': q, 'page': page, 'page_query': page_query,
+        'tabs': [(k, label, icon, counts[k]) for k, label, icon in TODAY_TABS],
         'pending': len(services.pending_claims(request.user.hotel_id)),   # demandes, pas chambres
+        'next_url': request.get_full_path(),
     })
 
 
@@ -60,30 +82,39 @@ def reception_calendar(request):
     end = days[-1] + timedelta(days=1)
     cat = request.GET.get('category') or ''
 
-    rooms = _rooms(request.user).order_by('number')
+    all_rooms = _rooms(request.user).order_by('number')
     if cat:
-        rooms = rooms.filter(category=cat)
-    rooms = list(rooms)
+        all_rooms = all_rooms.filter(category=cat)
+    page, page_query = crud.paginate(request, all_rooms, per_page=40)    # 300 chambres : 40 par page
+    rooms = list(page.object_list)
+    # chambres libres par jour : sur TOUTES les chambres filtrées, pas seulement la page affichée
+    in_service = set(all_rooms.exclude(status=Room.MAINTENANCE).values_list('pk', flat=True))
+    busy = (_reservations(request.user).active().filter(room_id__in=in_service, check_in__lt=end, check_out__gt=start)
+            .values_list('room_id', 'check_in', 'check_out'))
+    taken = [set() for _ in days]
+    for room_id, ci, co in busy:
+        for i, d in enumerate(days):
+            if ci <= d < co:
+                taken[i].add(room_id)
+    free_per_day = [len(in_service) - len(t) for t in taken]
     stays = (_reservations(request.user).active()
              .filter(room__in=rooms, check_in__lt=end, check_out__gt=start).select_related('client'))
     by_room = {}
     for r in stays:
         by_room.setdefault(r.room_id, []).append(r)
 
-    grid, free_per_day = [], [0] * len(days)
+    grid = []
     for room in rooms:
         cells = []
-        for i, d in enumerate(days):
+        for d in days:
             res = next((r for r in by_room.get(room.pk, []) if r.check_in <= d < r.check_out), None)
             cells.append({'day': d, 'res': res, 'start': bool(res and (res.check_in == d or d == start))})
-            if res is None and room.status != Room.MAINTENANCE:
-                free_per_day[i] += 1
         grid.append({'room': room, 'cells': cells})
 
     return render(request, 'reception/calendar.html', {
         'days': days, 'grid': grid, 'free_per_day': free_per_day, 'today': today, 'start': start,
         'prev': start - timedelta(days=7), 'next': start + timedelta(days=7),
-        'category': cat, 'categories': Room.CATEGORY_CHOICES,
+        'category': cat, 'categories': Room.CATEGORY_CHOICES, 'page': page, 'page_query': page_query,
     })
 
 

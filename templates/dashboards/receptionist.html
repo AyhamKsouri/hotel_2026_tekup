@@ -1,21 +1,24 @@
-{% extends "dashboards/base_dash.html" %}{% block heading %}Espace réception — réservations, factures, chambres{% endblock %}
-{% block profile %}
-<div class="card card-clean mb-4"><div class="card-body d-flex flex-wrap align-items-center gap-3">
-  <i class="bi bi-person-badge fs-1 text-primary"></i>
-  <div class="flex-grow-1">
-    <div class="text-secondary small">Réceptionniste</div>
-    <div class="h5 font-display mb-0">{{ user.full_name }}</div>
-    <div class="small text-secondary">{{ user.email }} · {{ user.telephone }}</div>
-  </div>
-  <div class="text-md-end">
-    <div class="text-secondary small">Hôtel où vous travaillez</div>
-    {% if user.hotel %}
-      <div class="h5 font-display mb-0"><i class="bi bi-building me-1"></i>{{ user.hotel.name }}</div>
-      <div class="small text-secondary">{{ user.hotel.city }}, {{ user.hotel.country }}</div>
-    {% else %}
-      <div class="text-danger fw-semibold"><i class="bi bi-exclamation-triangle me-1"></i>Aucun hôtel assigné</div>
-      <div class="small text-secondary">Demandez à un administrateur de vous rattacher à un hôtel.</div>
-    {% endif %}
-  </div>
-</div></div>
-{% endblock %}
+{% extends "dashboards/base_dash.html" %}
+{% block heading %}{% if user.hotel %}{{ user.hotel.name }}{% else %}Réception{% endif %}{% endblock %}
+{% block subheading %}{% now "l j F Y" %} · {{ user.full_name }}{% endblock %}
+{% block actions %}{% if user.hotel %}<a class="btn btn-light" href="{% url 'claimed_list' %}"><i class="bi bi-inbox"></i>Demandes à traiter</a>
+<a class="btn btn-primary" href="{% url 'reservation_add' %}"><i class="bi bi-plus-lg"></i>Réserver au comptoir</a>{% endif %}{% endblock %}
+{% block profile %}{% if not user.hotel %}
+<div class="alert alert-warning">Aucun hôtel assigné : demandez à l'administrateur de vous rattacher à votre hôtel.</div>
+{% endif %}{% endblock %}
+{% block main %}{% if user.hotel %}
+<div class="row g-3">
+  <div class="col-lg-6"><div class="card h-100"><div class="card-body">
+    <div class="d-flex justify-content-between align-items-center mb-1"><h2 class="panel-title">Arrivées attendues</h2><a class="small" href="{% url 'reception_today' %}">Ouvrir la journée</a></div>
+    {% for r in arrivals %}<div class="task"><span class="key">{{ r.room.number }}</span>
+      <div class="who-line"><b>{{ r.client.full_name }}</b><div>{{ r.check_in|date:"d/m" }} → {{ r.check_out|date:"d/m" }} · {{ r.nights }} nuit{{ r.nights|pluralize }}</div></div></div>
+    {% empty %}<div class="empty">Aucune arrivée attendue</div>{% endfor %}
+  </div></div></div>
+  <div class="col-lg-6"><div class="card h-100"><div class="card-body">
+    <div class="d-flex justify-content-between align-items-center mb-1"><h2 class="panel-title">Départs du jour</h2><a class="small" href="{% url 'reception_today' %}">Ouvrir la journée</a></div>
+    {% for r in departures %}<div class="task"><span class="key">{{ r.room.number }}</span>
+      <div class="who-line"><b>{{ r.client.full_name }}</b><div>Départ prévu le {{ r.check_out|date:"d/m" }}</div></div></div>
+    {% empty %}<div class="empty">Aucun départ prévu</div>{% endfor %}
+  </div></div></div>
+</div>
+{% endif %}{% endblock %}

@@ -1,0 +1,53 @@
+{% extends 'base.html' %}{% block title %}Chambre {{ room.number }}{% endblock %}
+{% block content %}
+<a class="back-link" href="{{ back }}"><i class="bi bi-arrow-left"></i>Toutes les chambres</a>
+<div class="page-head">
+  <div><h1><span class="key key-lg">{{ room.number }}</span> Chambre {{ room.get_category_display|lower }}</h1>
+    <p>{{ room.hotel.name }} · {{ room.get_capacity_display }} · {{ room.price_per_night|floatformat:2 }} TND / nuit</p></div>
+  <div class="d-flex flex-wrap gap-2">
+    {% if room.status != 'available' and not current %}<form method="post" action="{% url 'room_mark_available' room.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{{ next }}"><button class="btn btn-outline-success"><i class="bi bi-check2"></i>Remettre en service</button></form>{% endif %}
+    {% if room.status != 'maintenance' and not current %}<form method="post" action="{% url 'room_mark_maintenance' room.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{{ next }}"><button class="btn btn-outline-secondary"><i class="bi bi-tools"></i>Mettre en maintenance</button></form>{% endif %}
+    {% if user.role == 'admin' %}<a class="btn btn-outline-secondary" href="{% url 'room_edit' room.pk %}"><i class="bi bi-pencil"></i>Modifier</a>{% endif %}
+  </div>
+</div>
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card card-clean mb-3"><div class="card-body">
+      <h2 class="panel-title mb-3">Maintenant</h2>
+      {% if current %}
+        <div class="task"><div class="who-line"><a href="{% if user.role == 'receptionist' %}{% url 'reception_client_detail' current.client_id %}{% else %}#{% endif %}">{{ current.client.full_name }}</a>
+          <div>En séjour du {{ current.check_in|date:"d/m" }} au {{ current.check_out|date:"d/m/Y" }} · {{ current.client.telephone }}</div></div>
+          <form method="post" action="{% url 'reservation_checkout' current.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{{ next }}"><button class="btn btn-sm btn-primary">Check-out</button></form></div>
+      {% else %}<p class="mb-0"><span class="status {% if room.status == 'available' %}ok{% elif room.status == 'to_clean' %}warn{% elif room.status == 'maintenance' %}bad{% else %}info{% endif %}">{{ room.get_status_display }}</span></p>{% endif %}
+    </div></div>
+    <div class="card card-clean mb-3"><div class="card-body">
+      <h2 class="panel-title mb-2">Prochaines réservations</h2>
+      {% for r in upcoming %}<div class="task"><div class="who-line"><b>{{ r.client.full_name }}</b><div>{{ r.check_in|date:"d/m/Y" }} → {{ r.check_out|date:"d/m/Y" }} · {{ r.get_status_display }}</div></div></div>
+      {% empty %}<p class="text-secondary small mb-0">Aucune réservation à venir.</p>{% endfor %}
+    </div></div>
+    <div class="card card-clean"><div class="card-body">
+      <h2 class="panel-title mb-2">Derniers séjours</h2>
+      {% for r in history %}<div class="task"><div class="who-line"><b>{{ r.client.full_name }}</b><div>{{ r.check_in|date:"d/m/Y" }} → {{ r.check_out|date:"d/m/Y" }}</div></div></div>
+      {% empty %}<p class="text-secondary small mb-0">Pas encore d'historique.</p>{% endfor %}
+    </div></div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card card-clean mb-3"><div class="card-body">
+      <h2 class="panel-title mb-3">La chambre</h2>
+      {% if info %}<dl class="facts">
+        <dt>Lits</dt><dd>{{ info.get_bed_display }}</dd>
+        {% if info.size_m2 %}<dt>Surface</dt><dd>{{ info.size_m2 }} m²</dd>{% endif %}
+        {% if info.view %}<dt>Vue</dt><dd>{{ info.get_view_display }}</dd>{% endif %}
+      </dl>
+      {% if info.feature_list %}<div class="chips mt-2">{% for label, icon in info.feature_list %}<span class="chip"><i class="bi {{ icon }}"></i>{{ label }}</span>{% endfor %}</div>{% endif %}
+      {% else %}<p class="text-secondary small mb-0">La fiche de ce type de chambre n'est pas encore remplie{% if user.role == 'admin' %} : <a href="{% url 'hotel_rooms' room.hotel_id %}">la compléter</a>{% endif %}.</p>{% endif %}
+      {% if room.description %}<p class="small text-secondary mt-3 mb-0">{{ room.description }}</p>{% endif %}
+    </div></div>
+    <div class="card card-clean"><div class="card-body">
+      <h2 class="panel-title mb-2">Ménage</h2>
+      {% for t in tasks %}<div class="task"><div class="who-line"><b>{{ t.scheduled_for|date:"d/m H:i" }}</b><div>{{ t.get_status_display }}{% if t.assigned_to %} · {{ t.assigned_to.full_name }}{% endif %}</div></div></div>
+      {% empty %}<p class="text-secondary small mb-0">Aucune tâche de ménage.</p>{% endfor %}
+    </div></div>
+  </div>
+</div>
+{% endblock %}

@@ -1,5 +1,19 @@
-{% extends 'base.html' %}{% block title %}Connexion{% endblock %}
-{% block auth %}<div class="card"><h2>🏨 Connexion</h2>
-<form method="post" novalidate>{% csrf_token %}{% include 'form_fields.html' %}
-<p><button class="btn" style="width:100%">Se connecter</button></p></form>
-<p><a href="{% url 'reset_step1' %}">Mot de passe oublié ?</a> · <a href="{% url 'signup' %}">Créer un compte</a></p></div>{% endblock %}
+{% extends 'account/_auth.html' %}
+{% block title %}Connexion · {{ HOTEL_NAME }}{% endblock %}
+{% block auth %}
+<h1>Connexion</h1>
+<p class="intro">Clients et personnel : vous arrivez directement dans votre espace.</p>
+<form method="post" novalidate>{% csrf_token %}
+  <input type="hidden" name="next" value="{{ next }}">
+  {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors.0 }}</div>{% endif %}
+  <div class="mb-3"><label class="form-label" for="{{ form.identifier.id_for_label }}">E-mail ou CIN</label>{{ form.identifier }}
+    {% for e in form.identifier.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}</div>
+  <div class="mb-2"><div class="d-flex justify-content-between"><label class="form-label" for="{{ form.password.id_for_label }}">Mot de passe</label>
+      <a class="small" href="{% url 'reset_step1' %}">Mot de passe oublié</a></div>
+    <div class="input-group">{{ form.password }}<button type="button" class="btn btn-light" data-toggle-pass aria-label="Afficher le mot de passe"><i class="bi bi-eye"></i></button></div>
+    {% for e in form.password.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}</div>
+  <button class="btn btn-primary btn-lg w-100 mt-3">Se connecter</button>
+</form>
+<div class="alt">Pas encore client ? <a href="{% url 'signup' %}{% if next %}?next={{ next|urlencode }}{% endif %}">Créer un compte</a><br>
+  <span class="text-muted">Personnel d'un hôtel : votre compte est créé par l'administrateur de l'hôtel.</span></div>
+{% endblock %}

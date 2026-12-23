@@ -1,0 +1,34 @@
+{% extends "dashboards/base_dash.html" %}
+{% block heading %}Ressources humaines{% endblock %}
+{% block subheading %}{% now "l j F Y" %} · {{ user.hotel.name }}{% endblock %}
+{% block actions %}<a class="btn btn-outline-secondary" href="{% url 'rh_payroll' %}"><i class="bi bi-wallet2"></i>Paie du mois</a>
+<a class="btn btn-primary" href="{% url 'rh_employee_add' %}"><i class="bi bi-person-plus"></i>Nouvel employé</a>{% endblock %}
+{% block main %}
+<div class="row g-3">
+  <div class="col-lg-6"><div class="card card-clean h-100"><div class="card-body">
+    <div class="d-flex justify-content-between align-items-center mb-2"><h2 class="panel-title">Congés à valider</h2><a class="small" href="{% url 'rh_leaves' %}">Tout voir</a></div>
+    {% for l in hr.pending %}<div class="task"><span class="avatar role-{{ l.user.role }}">{{ l.user|initials }}</span><div class="who-line"><b>{{ l.user.full_name }}</b><div>{{ l.get_kind_display }} · {{ l.start|date:"d/m" }} → {{ l.end|date:"d/m" }} ({{ l.days }} j)</div></div>
+      <form method="post" action="{% url 'rh_leave_decide' l.pk 'approve' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}"><button class="btn btn-sm btn-success">Accepter</button></form></div>
+    {% empty %}<div class="empty"><i class="bi bi-check2-circle"></i>Aucune demande en attente.</div>{% endfor %}
+  </div></div></div>
+  <div class="col-lg-6"><div class="card card-clean h-100"><div class="card-body">
+    <h2 class="panel-title mb-2">Absents aujourd'hui</h2>
+    {% for l in hr.away %}<div class="task"><span class="avatar role-{{ l.user.role }}">{{ l.user|initials }}</span><div class="who-line"><b>{{ l.user.full_name }}</b><div>{{ l.get_kind_display }} jusqu'au {{ l.end|date:"d/m" }}</div></div></div>
+    {% empty %}<div class="empty"><i class="bi bi-people"></i>Toute l'équipe est là.</div>{% endfor %}
+  </div></div></div>
+  <div class="col-lg-6"><div class="card card-clean h-100"><div class="card-body">
+    <h2 class="panel-title mb-2">Paie de {{ hr.month|date:"F"|lower }}</h2>
+    <p class="mb-2"><b class="fs-4 num">{{ hr.payroll_total|tnd:0 }}</b> <span class="text-secondary small">net sur les fiches préparées</span></p>
+    {% if hr.slips_missing %}<div class="todo-line static"><i class="bi bi-exclamation-circle text-warning"></i>{{ hr.slips_missing }} fiche{{ hr.slips_missing|pluralize }} à préparer</div>{% endif %}
+    {% if hr.slips_unpaid %}<div class="todo-line static"><i class="bi bi-wallet2 text-primary"></i>{{ hr.slips_unpaid }} salaire{{ hr.slips_unpaid|pluralize }} à verser</div>{% endif %}
+    {% if not hr.slips_missing and not hr.slips_unpaid %}<p class="small text-secondary mb-0">Tout est à jour pour ce mois.</p>{% endif %}
+    <a class="btn btn-sm btn-outline-secondary mt-2" href="{% url 'rh_payroll' %}">Ouvrir la paie</a>
+  </div></div></div>
+  <div class="col-lg-6"><div class="card card-clean h-100"><div class="card-body">
+    <h2 class="panel-title mb-2">Contrats qui se terminent (30 jours)</h2>
+    {% for c in hr.ending %}<div class="task"><div class="who-line"><a href="{% url 'rh_employee' c.user_id %}">{{ c.user.full_name }}</a><div>{{ c.get_contract_type_display }} · fin le {{ c.end_date|date:"d/m/Y" }}</div></div></div>
+    {% empty %}<p class="small text-secondary mb-0">Aucun contrat ne se termine bientôt.</p>{% endfor %}
+    {% if hr.nocontract %}<div class="todo-line static mt-2"><i class="bi bi-file-earmark-plus text-warning"></i><a href="{% url 'rh_team' %}?state=nocontract">{{ hr.nocontract }} employé{{ hr.nocontract|pluralize }} sans contrat</a></div>{% endif %}
+  </div></div></div>
+</div>
+{% endblock %}

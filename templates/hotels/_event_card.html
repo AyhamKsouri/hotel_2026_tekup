@@ -1,0 +1,12 @@
+<article class="ev-card">
+  <div class="ev-ph">{% if e.image %}<img src="{{ e.image.url }}" alt="" loading="lazy">{% else %}<span class="ev-none"><i class="bi {{ e.icon }}"></i></span>{% endif %}
+    <span class="ev-date"><b>{{ e.start|date:"j" }}</b>{{ e.start|date:"M" }}</span>
+    <span class="ev-cat"><i class="bi {{ e.icon }}"></i>{{ e.get_category_display }}</span></div>
+  <div class="ev-body">
+    <h3>{{ e.title }}</h3>
+    <div class="ev-meta"><i class="bi bi-clock"></i>{{ e.start|date:"l j F · H\hi"|capfirst }}</div>
+    <div class="ev-meta"><i class="bi bi-geo-alt"></i>{{ e.location }}{% if e.hotel and not hide_hotel %} · <a href="{% url 'client_hotel_detail' e.hotel_id %}">{{ e.hotel.name }}</a>{% endif %}</div>
+    {% if e.description %}<p>{{ e.description|truncatechars:120 }}</p>{% endif %}
+    <div class="ev-foot"><span class="ev-price">{% if e.is_free %}Entrée libre{% else %}{{ e.price|tnd:0 }}{% endif %}</span><span class="small text-secondary">{{ e.capacity }} places</span></div>
+  </div>
+</article>

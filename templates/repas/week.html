@@ -1,0 +1,27 @@
+{% extends 'base.html' %}{% block title %}Menu de la semaine{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Menu de la semaine</h1><p>Du {{ start|date:"j F" }} au {{ rows.0.cells.6.day|date:"j F Y" }} · {{ total }} plat{{ total|pluralize }} prévu{{ total|pluralize }}</p></div>
+  <div class="d-flex gap-2">
+    <a class="btn btn-outline-secondary" href="?start={{ prev|date:'Y-m-d' }}" aria-label="Semaine précédente"><i class="bi bi-chevron-left"></i></a>
+    <a class="btn btn-outline-secondary" href="?">Cette semaine</a>
+    <a class="btn btn-outline-secondary" href="?start={{ next|date:'Y-m-d' }}" aria-label="Semaine suivante"><i class="bi bi-chevron-right"></i></a>
+  </div>
+</div>
+<p class="small text-secondary">Cliquez sur <b>+</b> dans une case pour ajouter un plat ce jour-là, ou sur un plat pour le modifier. « Reprendre la veille » recopie les plats du jour précédent.</p>
+<div class="card card-clean"><div class="table-responsive">
+<table class="week">
+  <thead><tr><th class="week-cat"></th>
+    {% for d, n in days %}<th class="{% if d == today %}is-today{% endif %}"><span class="week-day">{{ d|date:"l"|capfirst }}</span><span class="week-date">{{ d|date:"j M" }}</span>
+      {% if not n %}<form method="post" action="{% url 'menu_copy_day' %}">{% csrf_token %}<input type="hidden" name="to" value="{{ d|date:'Y-m-d' }}"><input type="hidden" name="next" value="{{ here }}"><button class="btn-copy" title="Recopier les plats de la veille"><i class="bi bi-arrow-repeat"></i>Reprendre la veille</button></form>{% else %}<span class="week-n">{{ n }} plat{{ n|pluralize }}</span>{% endif %}</th>{% endfor %}
+  </tr></thead>
+  <tbody>{% for r in rows %}<tr>
+    <th class="week-cat">{{ r.label }}</th>
+    {% for c in r.cells %}<td class="{% if c.day == today %}is-today{% endif %}">
+      {% for m in c.items %}<a class="dish" href="{% url 'menu_edit' m.pk %}?next={{ here|urlencode }}">{% if m.image %}<img src="{{ m.image.url }}" alt="">{% endif %}<span>{{ m.name }}</span></a>{% endfor %}
+      <a class="dish-add" href="{% url 'menu_add' %}?date={{ c.day|date:'Y-m-d' }}&amp;category={{ r.key }}&amp;next={{ here|urlencode }}" aria-label="Ajouter {{ r.label|lower }} le {{ c.day|date:'j F' }}"><i class="bi bi-plus-lg"></i></a>
+    </td>{% endfor %}
+  </tr>{% endfor %}</tbody>
+</table>
+</div></div>
+{% endblock %}

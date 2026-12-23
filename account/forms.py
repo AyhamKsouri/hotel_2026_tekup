@@ -1,11 +1,9 @@
 from django import forms
-from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 
-from .models import (ROLE_ADMIN, ROLE_CHOICES, ROLE_CLIENT, ROLE_RECEPTIONIST, cin_validator,
-                     validate_email_for_role)
+from .models import ROLE_ADMIN, ROLE_CHOICES, ROLE_CLIENT, STAFF_ROLES, cin_validator
 
 User = get_user_model()
 
@@ -29,47 +27,39 @@ class PasswordPairMixin(forms.Form):
 
 
 class SignupForm(PasswordPairMixin, forms.ModelForm):
-    role = forms.ChoiceField(label='Type de compte', choices=ROLE_CHOICES, initial=ROLE_CLIENT)
+    """Inscription publique : uniquement des comptes CLIENT.
+    Les employés et les administrateurs sont créés depuis l'espace administrateur."""
 
     class Meta:
         model = User
-        fields = ['cin', 'nom', 'prenom', 'telephone', 'email', 'role']
+        fields = ['prenom', 'nom', 'cin', 'telephone', 'email']
         labels = {'email': 'E-mail'}
-        help_texts = {
-            'email': 'Client : @booking.com · Employé : @service.com · Admin : @admin.com',
-        }
 
-    field_order = ['cin', 'nom', 'prenom', 'telephone', 'email', 'role', 'password1', 'password2']
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        if not settings.ALLOW_STAFF_SIGNUP:
-            self.fields['role'].choices = [(ROLE_CLIENT, 'Client')]
+    field_order = ['prenom', 'nom', 'cin', 'telephone', 'email', 'password1', 'password2']
 
     def clean_email(self):
         return self.cleaned_data['email'].strip().lower()
 
-    def clean(self):
-        data = super().clean()
-        email, role = data.get('email'), data.get('role')
-        if email and role:
-            try:
-                validate_email_for_role(email, role)
-            except ValidationError as e:
-                self.add_error('email', e)
-        return data
-
     def save(self, commit=True):
         user = super().save(commit=False)
+        user.role = ROLE_CLIENT
         user.set_password(self.cleaned_data['password1'])
         if commit:
             user.save()
         return user
 
 
+class ProfileForm(forms.ModelForm):
+    """« Mon compte » : nom et téléphone. E-mail et CIN servent à la connexion : non modifiables ici."""
+    class Meta:
+        model = User
+        fields = ['prenom', 'nom', 'telephone']
+
+
 class LoginForm(forms.Form):
-    identifier = forms.CharField(label='E-mail ou CIN')
-    password = forms.CharField(label='Mot de passe', widget=forms.PasswordInput)
+    identifier = forms.CharField(label='E-mail ou CIN', widget=forms.TextInput(attrs={'autocomplete': 'username'}))
+    password = forms.CharField(label='Mot de passe',
+                               widget=forms.PasswordInput(attrs={'autocomplete': 'current-password'}))
 
 
 class ResetStep1Form(forms.Form):
@@ -105,33 +95,29 @@ class UserAdminForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         from django.db.models import Q
         from gestion_hotel.models import Hotel
-        # l'admin n'affecte un réceptionniste qu'à l'un de SES hôtels terminés
+        self.admin = admin
+        # le personnel n'est rattaché qu'à l'un des hôtels terminés que CET admin dirige
         qs = Hotel.objects.filter(completed_step__gte=3)
-        if admin is not None:
+        if admin is not None and not admin.is_superuser:
             keep = Q(owner=admin) | (Q(pk=self.instance.hotel_id) if self.instance.hotel_id else Q())
             qs = qs.filter(keep)
         self.fields['hotel'].queryset = qs
         self.fields['hotel'].required = False
         self.fields['hotel'].empty_label = '— Aucun —'
-        self.fields['hotel'].label = 'Hôtel où travaille le réceptionniste'
+        self.fields['hotel'].label = 'Hôtel'
+        self.fields['hotel'].help_text = 'Obligatoire pour le personnel (réception, cuisine, ménage).'
         # seul un super-administrateur peut créer ou nommer un administrateur
-        self.admin = admin
+        # un administrateur ordinaire gère son PERSONNEL ; les clients s'inscrivent eux-mêmes
         if admin is not None and not admin.is_superuser and self.instance.role != ROLE_ADMIN:
-            self.fields['role'].choices = [c for c in ROLE_CHOICES if c[0] != ROLE_ADMIN]
+            self.fields['role'].choices = [c for c in ROLE_CHOICES if c[0] in STAFF_ROLES]
 
     def clean_email(self):
         return self.cleaned_data['email'].strip().lower()
 
     def clean(self):
         data = super().clean()
-        email, role = data.get('email'), data.get('role')
-        if email and role:
-            try:
-                validate_email_for_role(email, role)
-            except ValidationError as e:
-                self.add_error('email', e)
-        if role == ROLE_RECEPTIONIST and not data.get('hotel'):
-            self.add_error('hotel', "Choisissez l'hôtel où ce réceptionniste travaille.")
+        if data.get('role') in STAFF_ROLES and not data.get('hotel'):
+            self.add_error('hotel', "Choisissez l'hôtel où travaille cet employé.")
         pwd = data.get('password')
         if not self.instance.pk and not pwd:
             self.add_error('password', 'Mot de passe obligatoire.')
@@ -150,8 +136,8 @@ class UserAdminForm(forms.ModelForm):
         user.is_staff = (user.role == ROLE_ADMIN)
         if user.role != ROLE_ADMIN:
             user.is_superuser = False
-        if user.role != ROLE_RECEPTIONIST:
-            user.hotel = None          # seul un réceptionniste est rattaché à un hôtel
+        if user.role not in STAFF_ROLES:
+            user.hotel = None          # seul le personnel est rattaché à un hôtel
         if commit:
             user.save()
         return user

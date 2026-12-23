@@ -1,0 +1,11 @@
+<a class="hcard" href="{% url 'client_hotel_detail' h.pk %}">
+  <div class="hcard-ph">{% if h.cover %}<img src="{{ h.cover }}" alt="" loading="lazy">{% else %}<span class="ph-none"><i class="bi bi-building"></i></span>{% endif %}
+    <div class="hcard-badges">{% if h.n_events %}<span class="badge-ev"><i class="bi bi-stars"></i>Événement à venir</span>{% endif %}{% if h.breakfast_included %}<span class="badge-soft"><i class="bi bi-cup-hot"></i>Petit-déj. inclus</span>{% endif %}</div>
+  </div>
+  <div class="hcard-body">
+    <div class="d-flex justify-content-between align-items-start gap-2"><h3>{{ h.name }}</h3><span class="stars" aria-label="{{ h.stars }} étoiles">{{ h.stars|stars }}</span></div>
+    <div class="hcard-meta"><i class="bi bi-geo-alt"></i>{{ h.city }}, {{ h.country }}</div>
+    {% with am=h.headline_amenities %}{% if am %}<div class="hcard-am">{% for a in am %}<span title="{{ a.text }}"><i class="bi {{ a.icon }}"></i>{{ a.text }}</span>{% endfor %}</div>{% endif %}{% endwith %}
+    <div class="hcard-price">{% if h.price_from %}<span>à partir de</span> <b>{{ h.price_from|tnd:0 }}</b> <span>/ nuit</span>{% else %}<span>Prix sur demande</span>{% endif %}</div>
+  </div>
+</a>

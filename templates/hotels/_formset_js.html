@@ -1,0 +1,28 @@
+<script>
+(function(){
+  var form=document.getElementById('{{ form_id }}'); if(!form) return;
+  function addRow(kind){
+    var total=document.getElementById('id_'+kind+'-TOTAL_FORMS'), n=parseInt(total.value,10);
+    var html=document.getElementById('tpl-'+kind).innerHTML.replace(/__prefix__/g,n);
+    var box=document.getElementById(kind+'-rows'); box.insertAdjacentHTML('beforeend',html);
+    total.value=n+1; return box.lastElementChild;
+  }
+  form.querySelectorAll('[data-add]').forEach(function(b){b.addEventListener('click',function(){
+    addRow(b.dataset.add).querySelector('input[type=text]').focus();});});
+  form.querySelectorAll('[data-preset]').forEach(function(b){b.addEventListener('click',function(){
+    var kind=b.dataset.preset, row=null, existing=null, wanted=b.dataset.name.trim().toLowerCase();
+    document.querySelectorAll('#'+kind+'-rows [data-row]:not(.d-none)').forEach(function(r){
+      var t=r.querySelector('input[type=text]'); if(!t) return;
+      if(t.value.trim().toLowerCase()===wanted) existing=r;
+      if(!row && !t.value.trim()) row=r;});
+    if(existing){ (existing.querySelector('input[type=number]')||existing.querySelector('input[type=text]')).focus(); return; }
+    row=row||addRow(kind);
+    var texts=row.querySelectorAll('input[type=text]'); texts[0].value=b.dataset.name;
+    if(b.dataset.desc && texts[1]) texts[1].value=b.dataset.desc;
+    var board=row.querySelector('select[name$="-board"]'); if(board && b.dataset.board) board.value=b.dataset.board;
+    var nxt=row.querySelector('input[type=number]'); if(nxt) nxt.focus();});});
+  form.addEventListener('click',function(e){
+    var btn=e.target.closest('[data-remove]'); if(!btn) return;
+    var row=btn.closest('[data-row]'); row.querySelector('input[type=checkbox]').checked=true; row.classList.add('d-none');});
+})();
+</script>

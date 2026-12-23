@@ -1,58 +1,84 @@
-from .models import (ROLE_ADMIN, ROLE_CHEF, ROLE_CLEANER, ROLE_CLIENT, ROLE_RECEPTIONIST)
+"""Navigation par rôle et choix de la mise en page (site client ou back-office du personnel)."""
+from .models import ROLE_ADMIN, ROLE_CHEF, ROLE_CLEANER, ROLE_CLIENT, ROLE_HR, ROLE_RECEPTIONIST
 
+# (section, [(libellé, nom d'URL, icône Bootstrap Icons)])
+ME = ('Moi', [('Mon espace (congés, paie)', 'rh_my_space', 'bi-person-badge')])
 NAV = {
     ROLE_CLIENT: [
-        ('Tableau de bord', 'dashboard'),
-        ('Hôtels', 'client_hotels'),
-        ('Mes réservations', 'client_reservations'),
-        ('Mes factures', 'client_invoices'),
-        ('Événements', 'client_events'),
-        ('Menu du jour', 'client_menu'),
+        ('', [('Accueil', 'dashboard', 'bi-house'),
+              ('Hôtels', 'client_hotels', 'bi-building'),
+              ('Mes séjours', 'client_reservations', 'bi-calendar-check'),
+              ('Factures', 'client_invoices', 'bi-receipt'),
+              ('Restaurant', 'client_menu', 'bi-cup-hot'),
+              ('Événements', 'client_events', 'bi-stars')]),
     ],
     ROLE_ADMIN: [
-        ('Tableau de bord', 'dashboard'),
-        ('Mes hôtels', 'hotel_list'),
-        ('Utilisateurs', 'user_list'),
-        ('Événements', 'event_list'),
-        ('Chambres', 'room_list'),
+        ('Pilotage', [('Vue d\'ensemble', 'dashboard', 'bi-grid'),
+                      ('Mes hôtels', 'hotel_list', 'bi-building')]),
+        ('Exploitation', [('Réservations', 'reservation_list', 'bi-journal-text'),
+                          ('Chambres', 'room_availability', 'bi-door-closed'),
+                          ('Factures', 'invoice_list', 'bi-receipt'),
+                          ('Événements', 'event_list', 'bi-stars')]),
+        ('Personnel', [('Équipe', 'rh_team', 'bi-people'),
+                       ('Paie', 'rh_payroll', 'bi-wallet2'),
+                       ('Congés', 'rh_leaves', 'bi-calendar2-week')]),
+    ],
+    ROLE_HR: [
+        ('Personnel', [('Vue d\'ensemble', 'dashboard', 'bi-grid'),
+                       ('Équipe', 'rh_team', 'bi-people'),
+                       ('Congés', 'rh_leaves', 'bi-calendar2-week'),
+                       ('Paie', 'rh_payroll', 'bi-wallet2')]),
+        ME,
     ],
     ROLE_RECEPTIONIST: [
-        ('Tableau de bord', 'dashboard'),
-        ('Aujourd\'hui', 'reception_today'),
-        ('Réservations réclamées', 'claimed_list'),
-        ('Toutes les réservations', 'reservation_list'),
-        ('Réservation au comptoir', 'reservation_add'),
-        ('Calendrier des chambres', 'reception_calendar'),
-        ('Clients', 'reception_clients'),
-        ('Factures de paiement', 'invoice_list'),
-        ('Statut des chambres', 'room_availability'),
-        ('Planifier un nettoyage', 'cleaning_list'),
+        ('Journée', [('Vue d\'ensemble', 'dashboard', 'bi-grid'),
+                     ('Arrivées et départs', 'reception_today', 'bi-sun'),
+                     ('Demandes à traiter', 'claimed_list', 'bi-inbox')]),
+        ('Réservations', [('Toutes les réservations', 'reservation_list', 'bi-journal-text'),
+                          ('Réserver au comptoir', 'reservation_add', 'bi-plus-square'),
+                          ('Calendrier des chambres', 'reception_calendar', 'bi-calendar3')]),
+        ('Chambres', [('Tableau des chambres', 'room_availability', 'bi-door-closed'),
+                      ('Planifier le ménage', 'cleaning_list', 'bi-brush')]),
+        ('Clients', [('Fiches clients', 'reception_clients', 'bi-person-vcard'),
+                     ('Factures', 'invoice_list', 'bi-receipt')]),
+        ME,
     ],
     ROLE_CLEANER: [
-        ('Tableau de bord', 'dashboard'),
-        ('Chambres à nettoyer', 'cleaner_todo'),
-        ('Chambres déjà nettoyées', 'cleaner_done'),
+        ('Ménage', [('Vue d\'ensemble', 'dashboard', 'bi-grid'),
+                    ('Chambres à nettoyer', 'cleaner_todo', 'bi-brush'),
+                    ('Déjà nettoyées', 'cleaner_done', 'bi-check2-square')]),
+        ME,
     ],
     ROLE_CHEF: [
-        ('Tableau de bord', 'dashboard'),
-        ('Menu d\'aujourd\'hui', 'menu_today'),
-        ('Tous les menus', 'menu_list'),
-        ('Stock des produits', 'stock_list'),
+        ('Cuisine', [('Vue d\'ensemble', 'dashboard', 'bi-grid'),
+                     ('Menu de la semaine', 'menu_week', 'bi-calendar2-week'),
+                     ('Menu du jour', 'menu_today', 'bi-cup-hot'),
+                     ('Historique des plats', 'menu_list', 'bi-journal')]),
+        ('Réserve', [('Stock', 'stock_list', 'bi-box-seam'),
+                     ('Liste de courses', 'shopping_list', 'bi-cart3')]),
+        ME,
     ],
 }
+SUPERUSER_EXTRA = ('Groupe', [('Tous les comptes', 'user_list', 'bi-person-gear')])
 
 
 def navigation(request):
     user = getattr(request, 'user', None)
     if not user or not user.is_authenticated:
-        return {}
+        return {'app_shell': 'shells/client.html'}
+    sections = list(NAV.get(user.role, []))
+    if user.is_superuser:
+        sections.append(SUPERUSER_EXTRA)
     return {
-        'nav_items': NAV.get(user.role, []),
+        'nav_sections': sections,
+        'nav_items': [(label, name) for _, items in sections for label, name, _icon in items],
         'unread_notifications': user.notifications.filter(is_read=False).count(),
+        # les clients gardent la mise en page du site ; le personnel a son back-office
+        'app_shell': 'shells/client.html' if user.role == ROLE_CLIENT else 'shells/staff.html',
     }
 
 
 def site(request):
     from django.conf import settings
-    from .spaces import SPACES
-    return {'HOTEL_NAME': settings.HOTEL_NAME, 'SPACES': list(SPACES.values())}
+    # change à chaque refonte : force les navigateurs à recharger site.css, site.js et le logo
+    return {'HOTEL_NAME': settings.HOTEL_NAME, 'ASSET_VERSION': '2026-12-23b'}

@@ -1,30 +1,50 @@
 {% extends 'base.html' %}{% block title %}Aujourd'hui{% endblock %}
 {% block content %}
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-  <div><h1 class="h3 font-display mb-0">Aujourd'hui · {{ today|date:"l d F Y" }}</h1>
-    <span class="text-secondary"><i class="bi bi-building me-1"></i>{{ user.hotel.name }}</span></div>
+<div class="page-head">
+  <div><h1>Aujourd'hui</h1><p>{{ today|date:"l j F Y" }} · {{ user.hotel.name }}</p></div>
   <div class="d-flex flex-wrap gap-2">
-    {% if pending %}<a class="btn btn-warning" href="{% url 'claimed_list' %}"><i class="bi bi-hourglass-split me-1"></i>{{ pending }} demande{{ pending|pluralize }} à traiter</a>{% endif %}
-    <a class="btn btn-primary" href="{% url 'reservation_add' %}"><i class="bi bi-person-plus me-1"></i>Réservation au comptoir</a>
+    {% if pending %}<a class="btn btn-warning" href="{% url 'claimed_list' %}"><i class="bi bi-inbox"></i>{{ pending }} demande{{ pending|pluralize }} à traiter</a>{% endif %}
+    <a class="btn btn-primary" href="{% url 'reservation_add' %}"><i class="bi bi-person-plus"></i>Réserver au comptoir</a>
   </div>
 </div>
 
-<div class="row g-3">
-  {% include "reception/_today_list.html" with title="Arrivées attendues" icon="bi-box-arrow-in-right" items=arrivals kind="arrival" empty="Aucune arrivée attendue." %}
-  {% include "reception/_today_list.html" with title="Départs du jour" icon="bi-box-arrow-right" items=departures kind="departure" empty="Aucun départ prévu." %}
-</div>
-<div class="card card-clean mt-3"><div class="card-body">
-  <h2 class="h6 mb-3"><i class="bi bi-house-door me-1"></i>Clients présents ({{ in_house|length }})</h2>
-  {% if in_house %}<div class="table-responsive"><table class="table table-sm align-middle mb-0">
-    <thead class="table-light"><tr><th>Chambre</th><th>Client</th><th>Téléphone</th><th>Départ prévu</th><th>Facture</th><th></th></tr></thead><tbody>
-    {% for r in in_house %}<tr>
-      <td><b>{{ r.room.number }}</b></td>
-      <td><a href="{% url 'reception_client_detail' r.client_id %}">{{ r.client.full_name }}</a></td>
-      <td>{{ r.client.telephone }}</td>
-      <td>{{ r.check_out|date:"d/m/Y" }}</td>
-      <td>{% include "reception/_invoice_badge.html" %}</td>
-      <td class="text-end"><a class="btn btn-sm btn-outline-secondary" href="{% url 'reservation_edit' r.pk %}?next={{ request.path|urlencode }}">Prolonger / modifier</a></td>
-    </tr>{% endfor %}</tbody></table></div>
-  {% else %}<p class="text-secondary mb-0">Aucun client en séjour actuellement.</p>{% endif %}
+<nav class="tabs" aria-label="Journée">
+  {% for key, label, icon, n in tabs %}<a class="tab{% if key == tab %} on{% endif %}{% if key == 'late' and n %} alert-tab{% endif %}" href="?tab={{ key }}"><i class="bi {{ icon }}"></i>{{ label }}<span class="tab-n">{{ n }}</span></a>{% endfor %}
+</nav>
+
+<form method="get" class="toolbar">
+  <input type="hidden" name="tab" value="{{ tab }}">
+  <div class="input-group search-box"><span class="input-group-text"><i class="bi bi-search"></i></span>
+    <input type="search" class="form-control" name="q" value="{{ q }}" placeholder="Nom du client, CIN ou n° de chambre" aria-label="Rechercher"></div>
+  <button class="btn btn-outline-secondary">Rechercher</button>
+  {% if q %}<a class="btn btn-link btn-sm" href="?tab={{ tab }}">Effacer</a>{% endif %}
+</form>
+
+{% if tab == 'late' and page.paginator.count %}<div class="alert alert-warning"><i class="bi bi-info-circle me-1"></i>Ces clients devaient arriver avant aujourd'hui. Faites leur check-in s'ils sont là, ou déclarez-les absents pour libérer la chambre.</div>{% endif %}
+
+<div class="card card-clean"><div class="table-responsive">
+{% if page.object_list %}
+<table class="table align-middle mb-0"><thead><tr><th>Chambre</th><th>Client</th><th>Séjour</th><th>Facture</th><th class="text-end">Action</th></tr></thead><tbody>
+{% for r in page.object_list %}<tr>
+  <td><a class="key" href="{% url 'room_detail' r.room_id %}">{{ r.room.number }}</a></td>
+  <td><a class="fw-medium" href="{% url 'reception_client_detail' r.client_id %}">{{ r.client.full_name }}</a>
+    <div class="small text-secondary">{{ r.client.telephone }}{% if r.booking_id %} · demande #{{ r.booking_id }}{% if r.booking.persons %}, {{ r.booking.persons }} pers.{% endif %}{% endif %}</div></td>
+  <td class="small">{{ r.check_in|date:"d/m" }} → {{ r.check_out|date:"d/m" }} · {{ r.nights }} nuit{{ r.nights|pluralize }}
+    {% if tab == 'late' %}<div class="text-danger">prévue le {{ r.check_in|date:"d/m" }}</div>{% elif tab == 'departures' and r.check_out < today %}<div class="text-danger">départ prévu le {{ r.check_out|date:"d/m" }}</div>{% endif %}</td>
+  <td class="small">{% include "reception/_invoice_badge.html" %}</td>
+  <td class="text-end"><div class="d-inline-flex flex-wrap gap-1 justify-content-end">
+    {% if tab == 'arrivals' or tab == 'late' %}
+      <form method="post" action="{% url 'reservation_checkin' r.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{{ next_url }}"><button class="btn btn-sm btn-success">Check-in</button></form>
+      {% if tab == 'late' %}<form method="post" action="{% url 'reservation_noshow' r.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{{ next_url }}"><button class="btn btn-sm btn-outline-danger">Client absent</button></form>{% endif %}
+    {% elif tab == 'departures' %}
+      <form method="post" action="{% url 'reservation_checkout' r.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{{ next_url }}"><button class="btn btn-sm btn-primary">Check-out</button></form>
+    {% else %}
+      <a class="btn btn-sm btn-outline-secondary" href="{% url 'reservation_edit' r.pk %}?next={{ next_url|urlencode }}">Prolonger / modifier</a>
+    {% endif %}
+  </div></td>
+</tr>{% endfor %}
+</tbody></table>
+{% else %}<div class="empty"><i class="bi bi-check2-circle"></i>{% if q %}Aucun résultat pour « {{ q }} ».{% elif tab == 'arrivals' %}Aucune arrivée prévue aujourd'hui.{% elif tab == 'late' %}Aucun client en retard.{% elif tab == 'departures' %}Aucun départ à faire.{% else %}Aucun client en séjour.{% endif %}</div>{% endif %}
 </div></div>
+{% include 'includes/pager.html' %}
 {% endblock %}

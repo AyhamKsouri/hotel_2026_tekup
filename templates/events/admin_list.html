@@ -1,0 +1,15 @@
+{% extends 'base.html' %}{% block title %}Événements{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Événements</h1><p>Ce que vos hôtels organisent : les clients les voient sur la page de l'hôtel et dans « Événements ».</p></div>
+  <a class="btn btn-primary" href="{% url 'event_add' %}"><i class="bi bi-plus-lg"></i>Nouvel événement</a>
+</div>
+<nav class="tabs"><a class="tab{% if tab == 'upcoming' %} on{% endif %}" href="?">À venir<span class="tab-n">{{ counts.upcoming }}</span></a><a class="tab{% if tab == 'past' %} on{% endif %}" href="?tab=past">Passés<span class="tab-n">{{ counts.past }}</span></a></nav>
+{% if page.object_list %}<div class="ev-grid">
+{% for e in page.object_list %}<div class="ev-admin">{% include 'hotels/_event_card.html' %}
+  <div class="ev-actions"><a class="btn btn-sm btn-outline-secondary" href="{% url 'event_edit' e.pk %}"><i class="bi bi-pencil"></i>Modifier</a>
+    <a class="btn btn-sm btn-outline-danger" href="{% url 'event_delete' e.pk %}" aria-label="Supprimer"><i class="bi bi-trash"></i></a>
+    {% if not e.image %}<span class="small text-warning-emphasis ms-auto">Sans photo</span>{% endif %}</div></div>{% endfor %}
+</div>{% else %}<div class="empty"><i class="bi bi-stars"></i>{% if tab == 'upcoming' %}Aucun événement prévu. Une soirée, un gala ou une excursion donne envie de réserver.{% else %}Aucun événement passé.{% endif %}</div>{% endif %}
+{% include 'includes/pager.html' %}
+{% endblock %}

@@ -1,48 +1,20 @@
-{% extends 'base.html' %}{% block title %}Hôtels{% endblock %}
+{% extends 'base.html' %}{% block title %}Nos hôtels{% endblock %}
 {% block content %}
-<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
-  <h1 class="h4 font-display mb-0">Nos hôtels</h1>
-  <div class="btn-group">
-    <a class="btn btn-sm {% if mode == 'cards' %}btn-primary{% else %}btn-outline-primary{% endif %}" href="?view=cards"><i class="bi bi-grid me-1"></i>Cartes</a>
-    <a class="btn btn-sm {% if mode == 'list' %}btn-primary{% else %}btn-outline-primary{% endif %}" href="?view=list"><i class="bi bi-list-ul me-1"></i>Liste</a>
+<div class="page-intro">
+  <h1 class="serif">Nos hôtels en Tunisie</h1>
+  <p>{{ hotels|length }} hôtel{{ hotels|length|pluralize }}{% if filtered %} correspondent à votre recherche{% else %} du groupe, de la mer au désert{% endif %}. Choisissez, réservez en ligne : la réception confirme votre demande.</p>
+</div>
+<form method="get" class="finder">
+  <div class="finder-row">
+    <div class="input-group"><span class="input-group-text"><i class="bi bi-search"></i></span><input type="search" class="form-control" name="q" value="{{ q }}" placeholder="Nom de l'hôtel ou ville" aria-label="Rechercher"></div>
+    <select class="form-select" name="city" aria-label="Ville"><option value="">Toutes les villes</option>{% for c in cities %}<option value="{{ c }}" {% if c == city %}selected{% endif %}>{{ c }}</option>{% endfor %}</select>
+    <select class="form-select" name="stars" aria-label="Étoiles"><option value="">Toutes catégories</option>{% for n in "345" %}<option value="{{ n }}" {% if n == stars %}selected{% endif %}>{{ n }} étoiles et plus</option>{% endfor %}</select>
+    <select class="form-select" name="sort" aria-label="Trier">{% for v, l in sorts %}<option value="{{ v }}" {% if v == sort %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+    <button class="btn btn-primary"><i class="bi bi-search"></i>Chercher</button>
   </div>
-</div>
-<div class="row g-3">
-{% for h in hotels %}
-  {% if mode == 'cards' %}
-  <div class="col-md-6 col-xl-4"><div class="card card-clean h-100">
-    {% include 'hotels/_carousel.html' with cid=h.cid slides=h.slide_list height="200px" %}
-    <div class="card-body">
-      <h2 class="h5 font-display mb-1">{{ h.name }}</h2>
-      <div class="text-warning small mb-1">{% for i in "12345" %}{% if forloop.counter <= h.stars %}<i class="bi bi-star-fill"></i>{% endif %}{% endfor %}</div>
-      <div class="text-secondary small"><i class="bi bi-geo-alt me-1"></i>{{ h.city }}, {{ h.country }}</div>
-      <div class="small"><i class="bi bi-telephone me-1"></i>{{ h.phone }}</div>
-      {% if h.min_price %}<div class="mt-2">dès <b>{{ h.min_price|floatformat:"-2" }} TND</b> <small class="text-secondary">/ nuit</small></div>{% endif %}
-    </div>
-    <div class="card-footer bg-transparent d-flex justify-content-between align-items-center">
-      <a href="{% url 'client_hotel_detail' h.pk %}">Voir plus</a>
-      <a class="btn btn-sm btn-primary" href="{% url 'client_hotel_book' h.pk %}">Réserver</a>
-    </div>
-  </div></div>
-  {% else %}
-  <div class="col-12"><div class="card card-clean"><div class="card-body"><div class="row g-3 align-items-center">
-    <div class="col-md-4">{% include 'hotels/_carousel.html' with cid=h.cid slides=h.slide_list height="170px" %}</div>
-    <div class="col-md-5">
-      <h2 class="h5 font-display mb-1">{{ h.name }}</h2>
-      <div class="text-warning small mb-1">{% for i in "12345" %}{% if forloop.counter <= h.stars %}<i class="bi bi-star-fill"></i>{% endif %}{% endfor %}</div>
-      <div class="text-secondary small"><i class="bi bi-geo-alt me-1"></i>{{ h.city }}, {{ h.country }} · <i class="bi bi-telephone me-1"></i>{{ h.phone }}</div>
-      {% if h.description %}<p class="small mt-2 mb-0">{{ h.description|truncatechars:140 }}</p>{% endif %}
-    </div>
-    <div class="col-md-3 text-md-end">
-      {% if h.min_price %}<div class="mb-2">dès <b>{{ h.min_price|floatformat:"-2" }} TND</b> <small class="text-secondary">/ nuit</small></div>{% endif %}
-      <a class="d-block mb-2" href="{% url 'client_hotel_detail' h.pk %}">Voir plus</a>
-      <a class="btn btn-sm btn-primary" href="{% url 'client_hotel_book' h.pk %}">Réserver</a>
-    </div>
-  </div></div></div></div>
-  {% endif %}
-{% empty %}
-  <div class="col-12"><div class="card card-clean"><div class="card-body text-center py-5 text-secondary">
-    <i class="bi bi-building fs-1"></i><p class="mb-0 mt-2">Aucun hôtel disponible pour le moment.</p></div></div></div>
-{% endfor %}
-</div>
+  <div class="chip-filter">{% for k, label, icon in amenity_filters %}<label class="chip{% if k in wanted %} on{% endif %}"><input type="checkbox" name="a" value="{{ k }}" {% if k in wanted %}checked{% endif %} onchange="this.form.submit()"><i class="bi {{ icon }}"></i>{{ label }}</label>{% endfor %}
+    {% if filtered %}<a class="btn btn-link btn-sm" href="?">Tout effacer</a>{% endif %}</div>
+</form>
+{% if hotels %}<div class="hgrid">{% for h in hotels %}{% include 'hotels/_hotel_card.html' %}{% endfor %}</div>
+{% else %}<div class="empty"><i class="bi bi-building"></i>Aucun hôtel ne correspond. <a href="?">Voir tous les hôtels</a></div>{% endif %}
 {% endblock %}

@@ -27,7 +27,8 @@ STEP_TITLES = {1: 'Informations', 2: 'Chambres', 3: 'Services et tarification'}
 
 
 def _my_hotel(request, pk):
-    return get_object_or_404(Hotel, pk=pk, owner=request.user)
+    """Un hôtel que cet admin dirige (le super-administrateur : tous les hôtels du groupe)."""
+    return get_object_or_404(request.user.managed_hotels(), pk=pk)
 
 
 def _guard(request, hotel, step):
@@ -50,18 +51,8 @@ def _wizard_ctx(hotel, step, **extra):
 # ------------------------------------------------------------------ liste / détail / suppression
 @role_required(ROLE_ADMIN)
 def hotel_list(request):
-    hotels = Hotel.objects.filter(owner=request.user)
+    hotels = request.user.managed_hotels().prefetch_related('gallery')
     return render(request, 'hotels/list.html', {'hotels': hotels})
-
-
-@role_required(ROLE_ADMIN)
-def hotel_detail(request, pk):
-    hotel = _my_hotel(request, pk)
-    if not hotel.is_complete:
-        return redirect('hotel_step', pk=hotel.pk, step=hotel.next_step)
-    return render(request, 'hotels/detail.html', {
-        'hotel': hotel, 'services': hotel.services.all(), 'plans': hotel.plans.all(),
-        'types': hotel.room_types(), 'gallery': hotel.gallery.all(), 'max_images': MAX_GALLERY_IMAGES})
 
 
 @role_required(ROLE_ADMIN)
@@ -71,7 +62,8 @@ def hotel_delete(request, pk):
         try:
             hotel.delete()
         except ProtectedError:
-            messages.error(request, 'Impossible : des chambres de cet hôtel ont des réservations.')
+            messages.error(request, 'Impossible : cet hôtel a des réservations, des factures ou des fiches de paie. '
+                                    'Un hôtel qui a servi se conserve pour l\'historique.')
             return redirect('hotel_list')
         messages.success(request, 'Hôtel supprimé.')
         return redirect('hotel_list')
@@ -100,10 +92,13 @@ def hotel_step(request, pk, step):
 
 
 def _step1(request, hotel):
+    if hotel is not None and hotel.is_complete and request.method != 'POST':
+        return redirect('hotel_info', pk=hotel.pk)
     form = HotelInfoForm(request.POST or None, instance=hotel)
     if request.method == 'POST' and form.is_valid():
         obj = form.save(commit=False)
-        obj.owner = request.user
+        if not obj.owner_id:
+            obj.owner = request.user
         obj.completed_step = max(obj.completed_step or 0, 1)
         obj.save()
         if obj.is_complete:

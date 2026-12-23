@@ -1,47 +1,36 @@
 from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, PermissionsMixin
-from django.core.exceptions import ValidationError
 from django.core.validators import RegexValidator
 from django.db import models
 from django.utils import timezone
-
-CLIENT_DOMAIN = '@booking.com'
-EMPLOYEE_DOMAIN = '@service.com'
-ADMIN_DOMAIN = '@admin.com'
 
 ROLE_CLIENT = 'client'
 ROLE_ADMIN = 'admin'
 ROLE_RECEPTIONIST = 'receptionist'
 ROLE_CLEANER = 'cleaner'
 ROLE_CHEF = 'chef'
+ROLE_HR = 'rh'
 
 ROLE_CHOICES = [
     (ROLE_CLIENT, 'Client'),
     (ROLE_ADMIN, 'Administrateur'),
+    (ROLE_HR, 'Ressources humaines'),
     (ROLE_RECEPTIONIST, 'Réceptionniste'),
     (ROLE_CLEANER, 'Agent de nettoyage'),
     (ROLE_CHEF, 'Chef cuisinier'),
 ]
 
-# Domaine de messagerie obligatoire pour chaque rôle
-ROLE_DOMAINS = {
-    ROLE_CLIENT: CLIENT_DOMAIN,
-    ROLE_ADMIN: ADMIN_DOMAIN,
-    ROLE_RECEPTIONIST: EMPLOYEE_DOMAIN,
-    ROLE_CLEANER: EMPLOYEE_DOMAIN,
-    ROLE_CHEF: EMPLOYEE_DOMAIN,
-}
+# Hiérarchie des rôles (du plus large au plus restreint) :
+#   super-administrateur (is_superuser) : tout le groupe, crée les administrateurs
+#   administrateur (propriétaire) : SES hôtels ; il configure l'hôtel, supervise et nomme le RH
+#   ressources humaines (RH) : le personnel de SON hôtel (comptes, contrats, paie, congés)
+#   personnel d'exploitation : réception, cuisine, ménage, rattachés à UN hôtel
+#   client : ses propres séjours
+STAFF_ROLES = (ROLE_HR, ROLE_RECEPTIONIST, ROLE_CHEF, ROLE_CLEANER)      # rattachés à un hôtel
+OPERATIONS_ROLES = (ROLE_RECEPTIONIST, ROLE_CHEF, ROLE_CLEANER)          # ceux que le RH gère
 
 cin_validator = RegexValidator(r'^\d{8}$', 'Le CIN doit contenir exactement 8 chiffres.')
 phone_validator = RegexValidator(
     r'^\+?\d{8,15}$', 'Téléphone invalide (8 à 15 chiffres, "+" autorisé au début).')
-
-
-def validate_email_for_role(email, role):
-    """Vérifie que l'e-mail se termine par le domaine imposé par le rôle."""
-    domain = ROLE_DOMAINS.get(role)
-    if domain and not (email or '').lower().endswith(domain):
-        label = dict(ROLE_CHOICES).get(role, role)
-        raise ValidationError(f"L'e-mail d'un compte « {label} » doit se terminer par {domain}")
 
 
 class UserManager(BaseUserManager):
@@ -51,7 +40,6 @@ class UserManager(BaseUserManager):
         if not email:
             raise ValueError("L'e-mail est obligatoire")
         email = self.normalize_email(email).lower()
-        validate_email_for_role(email, extra.get('role', ROLE_CLIENT))
         user = self.model(email=email, **extra)
         user.set_password(password)
         user.save(using=self._db)
@@ -95,11 +83,45 @@ class User(AbstractBaseUser, PermissionsMixin):
     def full_name(self):
         return f'{self.prenom} {self.nom}'
 
+    @property
+    def is_hotel_staff(self):
+        """RH, réceptionniste, chef ou agent de nettoyage : travaille dans UN hôtel."""
+        return self.role in STAFF_ROLES
+
+    @property
+    def role_label(self):
+        if self.is_superuser and self.role == ROLE_ADMIN:
+            return 'Super-administrateur'
+        return self.get_role_display()
+
+    def managed_hotels(self):
+        """Hôtels qu'un administrateur dirige (tous pour le super-administrateur)."""
+        from gestion_hotel.models import Hotel
+        if self.role != ROLE_ADMIN:
+            return Hotel.objects.none()
+        return Hotel.objects.all() if self.is_superuser else Hotel.objects.filter(owner=self)
+
+    def hr_hotels(self):
+        """Hôtels dont cet utilisateur gère le personnel : le sien pour un RH, les siens pour un admin."""
+        from gestion_hotel.models import Hotel
+        if self.role == ROLE_HR:
+            return Hotel.objects.filter(pk=self.hotel_id) if self.hotel_id else Hotel.objects.none()
+        if self.role == ROLE_ADMIN:
+            return self.managed_hotels().filter(completed_step__gte=3)
+        return Hotel.objects.none()
+
+    def manageable_roles(self):
+        """Rôles des comptes que cet utilisateur peut créer pour le personnel d'un hôtel."""
+        if self.role == ROLE_HR:
+            return OPERATIONS_ROLES
+        if self.role == ROLE_ADMIN:
+            return STAFF_ROLES
+        return ()
+
     def clean(self):
         super().clean()
         if self.email:
             self.email = self.email.lower()
-            validate_email_for_role(self.email, self.role)
 
     def save(self, *args, **kwargs):
         if self.email:

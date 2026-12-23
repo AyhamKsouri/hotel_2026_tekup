@@ -1,23 +1,24 @@
 {% extends 'base.html' %}{% block title %}{{ title }}{% endblock %}
 {% block content %}
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-  <div><h1 class="h3 font-display mb-0">{{ title }}</h1>{% if subtitle %}<span class="text-secondary">{{ subtitle }}</span>{% endif %}</div>
-  <div class="d-flex flex-wrap gap-2">
-    {% if filters or search is not None %}<form method="get" class="d-flex flex-wrap gap-2">
-      {% if search is not None %}<div class="input-group" style="max-width:280px">
-        <input type="search" class="form-control" name="q" id="id_q" value="{{ search }}" placeholder="Nom, CIN, e-mail, téléphone" aria-label="Rechercher">
-        <button class="btn btn-outline-secondary" aria-label="Rechercher"><i class="bi bi-search"></i></button></div>{% endif %}
-      {% if filters %}<select class="form-select w-auto" name="{{ filters.name }}" id="id_filter" onchange="this.form.submit()" aria-label="Filtrer">
-        <option value="">Tous</option>
-        {% for v, l in filters.choices %}<option value="{{ v }}" {% if v == filters.value %}selected{% endif %}>{{ l }}</option>{% endfor %}
-      </select>{% endif %}
-    </form>{% endif %}
-    {% if add_url %}<a class="btn btn-primary" href="{{ add_url }}"><i class="bi bi-plus-lg me-1"></i>{{ add_label }}</a>{% endif %}
-  </div>
+<div class="page-head">
+  <div><h1>{{ title }}</h1>{% if subtitle %}<p>{{ subtitle }}</p>{% endif %}</div>
+  {% if add_url %}<a class="btn btn-primary" href="{{ add_url }}"><i class="bi bi-plus-lg"></i>{{ add_label }}</a>{% endif %}
 </div>
+{% if filters or search is not None %}<form method="get" class="toolbar">
+  {% if search is not None %}<div class="input-group search-box">
+    <span class="input-group-text"><i class="bi bi-search"></i></span>
+    <input type="search" class="form-control" name="q" id="id_q" value="{{ search }}" placeholder="{{ search_placeholder }}" aria-label="Rechercher">
+  </div>{% endif %}
+  {% for f in filters %}<select class="form-select w-auto" name="{{ f.name }}" aria-label="{{ f.label|default:'Filtrer' }}" onchange="this.form.submit()">
+    <option value="">{{ f.label|default:'Tous' }}</option>
+    {% for v, l in f.choices %}<option value="{{ v }}" {% if v|stringformat:'s' == f.value|stringformat:'s' %}selected{% endif %}>{{ l }}</option>{% endfor %}
+  </select>{% endfor %}
+  {% if search is not None %}<button class="btn btn-outline-secondary">Rechercher</button>{% endif %}
+  {% if search or request.GET %}<a class="btn btn-link btn-sm" href="?">Effacer</a>{% endif %}
+</form>{% endif %}
 <div class="card card-clean"><div class="table-responsive">
 {% if rows %}
-<table class="table table-hover align-middle mb-0"><thead class="table-light"><tr>{% for h in headers %}<th>{{ h }}</th>{% endfor %}<th></th></tr></thead><tbody>
+<table class="table table-hover align-middle mb-0"><thead><tr>{% for h in headers %}<th>{{ h }}</th>{% endfor %}<th></th></tr></thead><tbody>
 {% for r in rows %}<tr>
   {% for c in r.cells %}<td>{{ c }}</td>{% endfor %}
   <td class="text-end"><div class="d-flex gap-1 justify-content-end flex-wrap">
@@ -28,6 +29,7 @@
   </div></td>
 </tr>{% endfor %}
 </tbody></table>
-{% else %}<div class="text-center text-secondary p-5"><i class="bi bi-inbox fs-1"></i><p class="mb-0">{% if search %}Aucun résultat pour « {{ search }} ».{% else %}Aucun élément.{% endif %}</p></div>{% endif %}
+{% else %}<div class="empty"><i class="bi bi-inbox"></i>{% if search %}Aucun résultat pour « {{ search }} ».{% else %}{{ empty_text }}{% endif %}</div>{% endif %}
 </div></div>
+{% include 'includes/pager.html' %}
 {% endblock %}

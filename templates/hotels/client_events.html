@@ -1,0 +1,27 @@
+{% extends 'base.html' %}{% block title %}Événements{% endblock %}
+{% block content %}
+<div class="page-intro">
+  <h1 class="serif">Événements</h1>
+  <p>Soirées, galas, concerts et excursions dans les hôtels du groupe. Ouverts aux clients de l'hôtel, parfois au public.</p>
+</div>
+<form method="get" class="toolbar">
+  <select class="form-select w-auto" name="hotel" aria-label="Hôtel" onchange="this.form.submit()"><option value="">Tous les hôtels</option>{% for h in hotels %}<option value="{{ h.pk }}" {% if h.pk|stringformat:'s' == hotel %}selected{% endif %}>{{ h.name }}</option>{% endfor %}</select>
+  <div class="chip-filter">{% for k, l in types %}<a class="chip{% if k == type %} on{% endif %}" href="?type={% if k != type %}{{ k }}{% endif %}{% if hotel %}&amp;hotel={{ hotel }}{% endif %}">{{ l }}</a>{% endfor %}</div>
+</form>
+{% if featured %}
+<section class="ev-feature">
+  <div class="ev-feature-ph">{% if featured.image %}<img src="{{ featured.image.url }}" alt="">{% else %}<span class="ev-none"><i class="bi {{ featured.icon }}"></i></span>{% endif %}</div>
+  <div class="ev-feature-body">
+    <span class="ev-kicker"><i class="bi {{ featured.icon }}"></i>Prochain événement · {{ featured.get_category_display }}</span>
+    <h2 class="serif">{{ featured.title }}</h2>
+    <div class="ev-feature-when"><span class="ev-date big"><b>{{ featured.start|date:"j" }}</b>{{ featured.start|date:"M" }}</span>
+      <div>{{ featured.start|date:"l j F Y"|capfirst }}<br>{{ featured.start|date:"H\hi" }}{% if featured.end %} – {{ featured.end|date:"H\hi" }}{% endif %} · {{ featured.location }}</div></div>
+    {% if featured.description %}<p>{{ featured.description }}</p>{% endif %}
+    <div class="ev-feature-foot"><a class="btn btn-light" href="{% url 'client_hotel_detail' featured.hotel_id %}">{{ featured.hotel.name }}, {{ featured.hotel.city }}</a>
+      <span class="ev-price light">{% if featured.is_free %}Entrée libre{% else %}{{ featured.price|tnd:0 }} / personne{% endif %}</span></div>
+  </div>
+</section>
+{% endif %}
+{% if events %}<div class="ev-grid">{% for e in events %}{% include 'hotels/_event_card.html' %}{% endfor %}</div>
+{% elif not featured %}<div class="empty"><i class="bi bi-stars"></i>Aucun événement prévu pour l'instant.</div>{% endif %}
+{% endblock %}

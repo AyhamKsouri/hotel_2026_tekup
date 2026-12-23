@@ -10,6 +10,7 @@ urlpatterns = [
     path('events/', include('gestion_hotel.urls')),
     path('hotels/', include('gestion_hotel.hotel_urls')),
     path('repas/', include('gestion_repas.urls')),
+    path('', include('gestion_rh.urls')),
 ]
 
 if settings.DEBUG:

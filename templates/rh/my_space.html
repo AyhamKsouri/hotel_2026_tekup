@@ -1,0 +1,35 @@
+{% extends 'base.html' %}{% block title %}Mon espace{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Mon espace</h1><p>Votre contrat, vos congés et vos fiches de paie.</p></div></div>
+<div class="row g-3">
+  <div class="col-lg-5">
+    <div class="card card-clean mb-3"><div class="card-body">
+      <h2 class="panel-title mb-3">Mon contrat</h2>
+      {% if contract %}<dl class="facts"><dt>Poste</dt><dd>{{ contract.position }}</dd><dt>Contrat</dt><dd>{{ contract.get_contract_type_display }}{% if contract.end_date %} jusqu'au {{ contract.end_date|date:"d/m/Y" }}{% endif %}</dd>
+        <dt>Depuis le</dt><dd>{{ contract.start_date|date:"d/m/Y" }}</dd><dt>Congés restants</dt><dd><b>{{ leave_left }}</b> jour{{ leave_left|pluralize }} sur {{ contract.annual_leave_days }} cette année</dd></dl>
+      {% else %}<p class="small text-secondary mb-0">Votre contrat n'est pas encore saisi par le RH.</p>{% endif %}
+    </div></div>
+    <form method="post" class="card card-clean"><div class="card-body">{% csrf_token %}
+      <h2 class="panel-title mb-3">Demander un congé</h2>
+      {% for e in form.non_field_errors %}<div class="alert alert-danger">{{ e }}</div>{% endfor %}
+      <div class="row g-3">{% for f in form %}<div class="{% if f.name == 'start' or f.name == 'end' %}col-6{% else %}col-12{% endif %}"><label class="form-label fw-semibold" for="{{ f.id_for_label }}">{{ f.label|capfirst }}</label>{{ f }}{% for e in f.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>{% endfor %}</div>
+      <button class="btn btn-primary w-100 mt-3"><i class="bi bi-send"></i>Envoyer au RH</button>
+    </div></form>
+  </div>
+  <div class="col-lg-7">
+    <div class="card card-clean mb-3"><div class="card-body">
+      <h2 class="panel-title mb-2">Mes demandes</h2>
+      {% for l in leaves %}<div class="task"><div class="who-line"><b>{{ l.get_kind_display }}</b><div>{{ l.start|date:"d/m/Y" }} → {{ l.end|date:"d/m/Y" }} · {{ l.days }} jour{{ l.days|pluralize }}</div></div>
+        <span class="status {% if l.status == 'approved' %}ok{% elif l.status == 'pending' %}warn{% elif l.status == 'refused' %}bad{% endif %}">{{ l.get_status_display }}</span>
+        {% if l.status == 'pending' %}<form method="post" action="{% url 'rh_my_leave_cancel' l.pk %}">{% csrf_token %}<button class="btn btn-sm btn-link">Annuler</button></form>{% endif %}</div>
+      {% empty %}<p class="small text-secondary mb-0">Aucune demande pour l'instant.</p>{% endfor %}
+    </div></div>
+    <div class="card card-clean"><div class="card-body">
+      <h2 class="panel-title mb-2">Mes fiches de paie</h2>
+      {% for p in payslips %}<div class="task"><div class="who-line"><b>{{ p.month|date:"F Y"|capfirst }}</b><div>Net versé {{ p.net|tnd }} le {{ p.paid_at|date:"d/m/Y" }}</div></div>
+        <a class="btn btn-sm btn-outline-secondary" href="{% url 'rh_payslip_print' p.pk %}"><i class="bi bi-printer"></i>Ouvrir</a></div>
+      {% empty %}<p class="small text-secondary mb-0">Aucune fiche de paie versée pour l'instant.</p>{% endfor %}
+    </div></div>
+  </div>
+</div>
+{% endblock %}

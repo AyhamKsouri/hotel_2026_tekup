@@ -3,6 +3,7 @@ from django import forms
 from django.core.exceptions import ValidationError
 from django.forms import BaseInlineFormSet, inlineformset_factory
 
+from .catalog import guess_board
 from .models import MAX_ROOMS_PER_TYPE, BookingPlan, Hotel, HotelService
 
 MAX_IMAGE_MB = 5
@@ -126,10 +127,22 @@ class ServiceForm(forms.ModelForm):
 class PlanForm(forms.ModelForm):
     class Meta:
         model = BookingPlan
-        fields = ['name', 'description', 'supplement']
+        fields = ['name', 'board', 'description', 'supplement']
         widgets = {'name': forms.TextInput(attrs={'placeholder': 'Ex. Demi-pension'}),
                    'description': forms.TextInput(attrs={'placeholder': 'Ce que comprend la formule'}),
                    'supplement': forms.NumberInput(attrs={'min': '0', 'step': '0.01', 'placeholder': '0.00'})}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['board'].required = False       # deviné d'après le nom s'il n'est pas choisi
+
+    def clean(self):
+        data = super().clean()
+        # formule nommée « Demi-pension » mais repas laissés sur « Logement seul » (ou vides) : on corrige
+        if data.get('name') and (not data.get('board') or (data['board'] == 'room_only'
+                                                           and guess_board(data['name']) != 'room_only')):
+            data['board'] = guess_board(data['name'])
+        return data
 
 
 ServiceFormSet = inlineformset_factory(
@@ -141,10 +154,10 @@ PlanFormSet = inlineformset_factory(
 
 SERVICE_PRESETS = ['Wi-Fi', 'Petit-déjeuner', 'Parking', 'Navette aéroport', 'Piscine', 'Spa',
                    'Salle de sport', 'Restaurant', 'Événements', 'Blanchisserie', 'Garde d\'enfants']
-PLAN_PRESETS = [
-    ('Logement seul', 'Chambre uniquement, sans repas'),
-    ('Petit-déjeuner inclus', 'Chambre + petit-déjeuner'),
-    ('Demi-pension', 'Chambre + petit-déjeuner + dîner'),
-    ('Pension complète', 'Chambre + les trois repas'),
-    ('All inclusive', 'Repas, boissons et activités inclus'),
+PLAN_PRESETS = [   # (nom, description, repas compris)
+    ('Logement seul', 'Chambre uniquement, sans repas', 'room_only'),
+    ('Petit-déjeuner inclus', 'Chambre + petit-déjeuner', 'breakfast'),
+    ('Demi-pension', 'Chambre + petit-déjeuner + dîner', 'half_board'),
+    ('Pension complète', 'Chambre + les trois repas', 'full_board'),
+    ('All inclusive', 'Repas, boissons et activités inclus', 'all_inclusive'),
 ]

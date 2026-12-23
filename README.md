@@ -4,18 +4,34 @@ Application web Django + PostgreSQL qui centralise la gestion d'un ou plusieurs 
 réception, factures, ménage, cuisine et administration. Projet de groupe 2026/2027 (méthode Scrum, voir
 `docs/jira_backlog.csv`).
 
-## Rôles
+## L'idée
 
-| Rôle | E-mail du compte | Ce qu'il fait |
+**Grand Hôtel est un groupe hôtelier** qui exploite plusieurs hôtels en Tunisie. Les clients réservent en ligne dans
+n'importe quel hôtel du groupe ; chaque hôtel a sa propre équipe (RH, réception, cuisine, ménage) qui ne voit
+que **son** hôtel. Le propriétaire (administrateur) configure ses hôtels et supervise ; le RH gère le personnel.
+
+## Rôles (du plus large au plus restreint)
+
+| Rôle | Périmètre | Ce qu'il fait |
 |---|---|---|
-| Administrateur | `...@admin.com` | Crée ses hôtels (assistant en 3 étapes), gère les utilisateurs, événements et chambres |
-| Réceptionniste | `...@service.com` | Gère **son** hôtel : réservations, clients, factures, disponibilité, ménage |
-| Agent de nettoyage | `...@service.com` | Chambres à nettoyer / nettoyées, rappels à l'heure prévue |
-| Chef cuisinier | `...@service.com` | Menu du jour, stock (légumes, fruits, viande) |
-| Client | `...@booking.com` | Parcourt les hôtels, réserve, suit ses réservations et factures |
+| Super-administrateur | Tout le groupe | Crée les administrateurs, voit tous les hôtels (`createsuperuser`) |
+| Administrateur (propriétaire) | **Ses** hôtels | Crée et modifie ses hôtels (chambres, prix, équipements, formules, photos), ses événements ; nomme le RH ; suit occupation et encaissements ; peut tout faire à la place du RH |
+| Ressources humaines (RH) | **Son** hôtel | Comptes et contrats du personnel, paie du mois (CNSS 9,18 %), congés, départs |
+| Réceptionniste | **Son** hôtel | Demandes, réservations, check-in / check-out, clients, factures, calendrier, ménage |
+| Chef cuisinier | **Son** hôtel | Menu de la semaine (grille), menu du jour, stock (− / +), liste de courses |
+| Agent de nettoyage | **Son** hôtel | Chambres à nettoyer, chambre nettoyée, rappels |
+| Client | Ses séjours | Réserve, annule avant l'arrivée, suit ses factures (parcourir les hôtels ne demande pas de compte) |
 
-Connexion par **e-mail ou CIN** + mot de passe, dans l'espace de son rôle (`/espace/client/`, `/espace/admin/`,
-`/espace/reception/`, `/espace/nettoyage/`, `/espace/cuisine/`).
+Tout employé (RH, réception, cuisine, ménage) a **Mon espace** : son contrat, ses jours de congé restants, ses
+demandes de congé et ses fiches de paie.
+
+- **Une seule page de connexion** (`/connexion/`), par **e-mail ou CIN** : chacun arrive dans son espace.
+  Les anciennes adresses `/espace/<rôle>/` y mènent aussi. Après 5 échecs, la connexion est bloquée 15 minutes.
+- **Inscription publique = compte client uniquement** (`/inscription/`, n'importe quelle adresse e-mail).
+  Le personnel est créé par le RH de l'hôtel (ou par l'administrateur) dans **Équipe**, avec son contrat.
+- **Deux mises en page** : les clients restent sur le site (menu en haut) ; le personnel a un back-office
+  (menu à gauche) qui affiche son rôle et son hôtel.
+- **Mon compte** : chacun modifie son nom, son téléphone et son mot de passe.
 
 ## Installation
 
@@ -50,11 +66,13 @@ Pour essayer rapidement sans PostgreSQL, utilisez SQLite : `USE_SQLITE=1`
 
 ```bash
 python manage.py migrate
-python manage.py createsuperuser      # l'e-mail doit se terminer par @admin.com
+python manage.py seed_demo            # base de démonstration : 7 hôtels, photos, personnel, clients, séjours
 python manage.py runserver
 ```
 
-Ouvrir <http://127.0.0.1:8000/>.
+Ouvrir <http://127.0.0.1:8000/>. Les comptes de démonstration (un par rôle) sont dans `docs/COMPTES_DEMO.md`.
+Sans données de démo : `python manage.py createsuperuser` crée le super-administrateur du groupe.
+Les photos de démonstration (`demo/photos/`) viennent de Wikimedia Commons, voir `demo/photos/CREDITS.md`.
 
 ### Tests
 
@@ -70,9 +88,11 @@ XSS, factures payées modifiées…).
 ## Démarrage typique
 
 1. L'administrateur se connecte et crée un hôtel (**Mes hôtels → Nouvel hôtel**) : informations, chambres et
-   photos, puis tarifs et services. Les chambres sont générées automatiquement.
-2. Dans **Utilisateurs**, il crée un ou plusieurs réceptionnistes et choisit **l'hôtel** de chacun.
-3. Les clients s'inscrivent dans l'espace client, choisissent un hôtel et envoient une demande de réservation.
+   photos, puis tarifs et services. Les chambres sont générées automatiquement. Ensuite, la fiche de l'hôtel
+   (onglets Chambres, Formules, Équipements et options) reste modifiable à tout moment.
+2. Dans **Équipe**, il nomme le RH de l'hôtel ; le RH crée ensuite les réceptionnistes, chefs et agents de
+   nettoyage avec leur contrat.
+3. Les clients créent un compte (`/inscription/`), choisissent un hôtel, une formule et envoient une demande.
 4. Les réceptionnistes de cet hôtel confirment ou refusent la demande, puis gèrent le séjour.
 
 ## Espace réceptionniste
@@ -82,14 +102,14 @@ Sans hôtel assigné, il voit un message lui demandant de contacter l'administra
 
 | Page | Contenu |
 |---|---|
-| **Aujourd'hui** | Arrivées attendues et départs du jour avec check-in / check-out en un clic, clients présents, factures à encaisser |
-| **Réservations réclamées** | Demandes des clients : *Confirmer* (factures émises, client prévenu) ou *Refuser* |
-| **Toutes les réservations** | Filtre par statut, check-in, check-out, annulation, modification (chambre, dates, montant) |
+| **Aujourd'hui** | Onglets Arrivées du jour / En retard / Départs / En séjour, avec recherche et pagination ; check-in, check-out, « Client absent » (no-show) en un clic |
+| **Demandes à traiter** | Demandes des clients : *Confirmer* (factures émises, client prévenu) ou *Refuser* |
+| **Toutes les réservations** | Recherche (client, CIN, chambre, n°), filtres par période et statut, 25 par page ; check-in, check-out, annulation, modification |
 | **Réservation au comptoir** | Client existant (CIN ou e-mail) ou nouveau client ; réservation confirmée + facture, check-in immédiat possible |
 | **Calendrier des chambres** | Grille chambre × jour sur 14 jours ; cliquer une case libre pré-remplit une réservation |
 | **Clients** | Recherche, fiche client avec historique des séjours dans l'hôtel, montant restant à payer, modification du profil |
 | **Factures de paiement** | Encaissement avec le mode de paiement (espèces, carte, virement) ; facture imprimable regroupant toutes les chambres d'une demande |
-| **Statut des chambres** | Disponible / occupée / maintenance |
+| **Tableau des chambres** | Toutes les chambres en tuiles colorées (libre, arrivée, occupée, départ, à nettoyer, maintenance), compteurs cliquables ; fiche de chaque chambre |
 | **Planifier un nettoyage** | Tâches de ménage des chambres de l'hôtel |
 
 Règles :
@@ -110,10 +130,10 @@ Règles :
   En développement, le code s'affiche dans la console du serveur.
 - **Rappels de nettoyage** : envoyés à chaque visite de l'agent et toutes les 60 s dans le navigateur. Pour les
   envoyer sans page ouverte, planifier chaque minute `python manage.py send_cleaning_reminders`.
-- **Comptes** : seuls les clients s'inscrivent seuls. Les employés (réceptionnistes, agents, chefs) sont créés par
-  l'administrateur dans **Utilisateurs** (`ALLOW_STAFF_SIGNUP = False` dans `hotel/settings.py`). Un compte
-  administrateur ne s'inscrit jamais publiquement : `createsuperuser`, ou un super-administrateur dans
-  **Utilisateurs**. Un administrateur ordinaire ne peut pas modifier un autre administrateur.
+- **Prix d'une réservation** : chaque chambre est facturée à la nuit (prix du type + supplément de la formule),
+  plus les services choisis (par séjour, par nuit ou par personne payante ; enfants de moins de 11 ans gratuits).
+- **Annulation par le client** : possible jusqu'à la veille de l'arrivée, tant que la facture n'est pas payée.
+- Le rapport complet de la refonte (logique, rôles, interface) est dans `docs/RAPPORT_REFONTE.md`.
 
 ## Personnalisation
 
@@ -128,7 +148,9 @@ Bootstrap 5 et Bootstrap Icons sont inclus en local.
 | `account/` | Utilisateurs, rôles, connexion, mot de passe oublié, tableaux de bord, notifications |
 | `gestion_hotel/` | Hôtels (assistant 3 étapes), services, formules, réservation client, calcul des prix, événements |
 | `gestion_rooms/` | Chambres, réservations, factures, ménage, espace réceptionniste (`reception_views.py`) |
-| `gestion_repas/` | Menu du jour et stock de la cuisine |
+| `gestion_repas/` | Menus (jour, semaine), stock de la cuisine, liste de courses |
+| `gestion_rh/` | Ressources humaines : contrats, fiches de paie, congés, « Mon espace » |
+| `demo/photos/` | Photos de démonstration (licences libres) utilisées par `seed_demo` |
 | `gestion_equipments/` | Stock d'équipements (à venir) |
 | `templates/`, `static/` | Gabarits HTML et ressources |
 | `docs/jira_backlog.csv` | Backlog importable dans Jira (epics, user stories US01–US28, sprints, bugs) |

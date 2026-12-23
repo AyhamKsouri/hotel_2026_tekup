@@ -1,1 +1,37 @@
-{% extends "dashboards/base_dash.html" %}{% block heading %}Bienvenue, {{ user.prenom }} — Espace client{% endblock %}
+{% extends "base.html" %}{% block title %}Mon espace{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Bonjour {{ user.prenom }}</h1><p>Vos séjours dans les hôtels {{ HOTEL_NAME }}</p></div>
+  <a class="btn btn-primary" href="{% url 'client_hotels' %}"><i class="bi bi-search"></i>Réserver un séjour</a>
+</div>
+{% if next_stay %}<a class="next-stay" href="{% url 'client_reservations' %}">
+  <div class="next-ph">{% if next_cover %}<img src="{{ next_cover }}" alt="">{% endif %}</div>
+  <div class="next-body"><span class="ev-kicker">{% if next_stay.status == 'checked_in' %}Séjour en cours{% elif next_days == 0 %}Arrivée aujourd'hui{% elif next_days == 1 %}Arrivée demain{% else %}Dans {{ next_days }} jours{% endif %}</span>
+    <h2 class="serif">{{ next_stay.room.hotel.name }}</h2>
+    <p>{{ next_stay.check_in|date:"l j F" }} → {{ next_stay.check_out|date:"l j F Y" }} · chambre {{ next_stay.room.get_category_display|lower }} <span class="key">{{ next_stay.room.number }}</span></p>
+    <span class="status {% if next_stay.status == 'pending' %}warn{% elif next_stay.status == 'checked_in' %}ok{% else %}info{% endif %}">{{ next_stay.get_status_display }}</span></div>
+</a>{% endif %}
+<div class="row g-3 mb-4">
+  {% for label, value in stats %}<div class="col-sm-4"><div class="metric"><span>{{ label }}</span><b>{{ value }}</b></div></div>{% endfor %}
+</div>
+<div class="row g-3">
+  <div class="col-lg-8"><div class="card h-100"><div class="card-body">
+    <div class="d-flex justify-content-between align-items-center mb-1"><h2 class="panel-title">Séjours à venir</h2><a class="small" href="{% url 'client_reservations' %}">Tous mes séjours</a></div>
+    {% for r in upcoming %}
+    <div class="task"><span class="key">{{ r.room.number }}</span>
+      <div class="who-line"><b>{{ r.room.hotel.name }}</b><div>{{ r.check_in|date:"d/m/Y" }} → {{ r.check_out|date:"d/m/Y" }} · {{ r.room.get_category_display }} · {{ r.total|floatformat:2 }} TND</div></div>
+      <span class="status {% if r.status == 'pending' %}warn{% elif r.status == 'checked_in' %}ok{% else %}info{% endif %}">{{ r.get_status_display }}</span>
+    </div>
+    {% empty %}<div class="empty"><i class="bi bi-calendar"></i>Aucun séjour prévu. <a href="{% url 'client_hotels' %}">Voir les {{ hotels }} hôtels</a></div>{% endfor %}
+  </div></div></div>
+  <div class="col-lg-4"><div class="card h-100"><div class="card-body">
+    <h2 class="panel-title mb-2">Factures</h2>
+    <div class="metric border-0 p-0 mb-3"><span>Reste à payer</span><b>{{ unpaid_total|floatformat:2 }} TND</b></div>
+    <a class="btn btn-light w-100" href="{% url 'client_invoices' %}">Voir mes factures</a>
+    <p class="form-text mt-3 mb-0">{{ past }} séjour{{ past|pluralize }} terminé{{ past|pluralize }}.</p>
+  </div></div></div>
+</div>
+{% if notes %}<div class="card mt-3"><div class="card-body"><h2 class="panel-title mb-1">Messages des hôtels</h2>
+  {% for n in notes %}<div class="task"><div class="who-line"><span>{{ n.message }}</span><div>{{ n.created_at|date:"d/m H:i" }}</div></div></div>{% endfor %}
+  <a class="small" href="{% url 'notifications' %}">Tout voir</a></div></div>{% endif %}
+{% endblock %}

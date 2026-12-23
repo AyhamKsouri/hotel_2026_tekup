@@ -1,46 +1,58 @@
 {% load static %}<!DOCTYPE html>
 <html lang="fr">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+{% include '_head.html' %}
 <title>{% block title %}{{ HOTEL_NAME }}{% endblock %}</title>
-<link rel="icon" type="image/svg+xml" href="{% static 'img/favicon.svg' %}">
-<link rel="stylesheet" href="{% static 'vendor/bootstrap/css/bootstrap.min.css' %}">
-<link rel="stylesheet" href="{% static 'vendor/icons/bootstrap-icons.min.css' %}">
-<link rel="stylesheet" href="{% static 'site.css' %}">
 {% block head %}{% endblock %}
 </head>
-<body {% block bodyattrs %}{% endblock %}>
-<nav class="navbar navbar-expand-lg fixed-top site-nav">
-  <div class="container">
-    <a class="navbar-brand d-flex align-items-center gap-2 text-white font-display fs-4" href="{% url 'home' %}">
-      <img src="{% static 'img/logo.svg' %}" alt="Logo {{ HOTEL_NAME }}">{{ HOTEL_NAME }}
-    </a>
-    <button class="navbar-toggler border-0 text-white" data-bs-toggle="collapse" data-bs-target="#nav" aria-label="Menu"><i class="bi bi-list fs-1"></i></button>
-    <div class="collapse navbar-collapse" id="nav">
-      <ul class="navbar-nav ms-auto align-items-lg-center gap-lg-1">
-        <li class="nav-item"><a class="nav-link" href="{% url 'home' %}#chambres">Chambres</a></li>
-        <li class="nav-item"><a class="nav-link" href="{% url 'home' %}#services">Services</a></li>
-        <li class="nav-item"><a class="nav-link" href="{% url 'home' %}#video">Visite</a></li>
-        <li class="nav-item"><a class="nav-link" href="{% url 'home' %}#evenements">Événements</a></li>
-        <li class="nav-item"><a class="nav-link" href="{% url 'home' %}#restaurant">Restaurant</a></li>
-        <li class="nav-item dropdown">
-          <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown">Espaces</a>
-          <ul class="dropdown-menu dropdown-menu-end shadow border-0">
-            {% for s in SPACES %}<li><a class="dropdown-item" href="{% url 'espace' s.slug %}"><i class="bi {{ s.icon }} me-2" style="color:{{ s.c1 }}"></i>{{ s.title }}</a></li>{% endfor %}
+<body class="site">
+<header class="site-head">
+  <div class="wrap">
+    <a class="brand" href="{% if user.is_authenticated and user.role == 'client' %}{% url 'dashboard' %}{% else %}{% url 'home' %}{% endif %}"><img src="{% static 'img/logo.svg' %}?v={{ ASSET_VERSION }}" alt="">{{ HOTEL_NAME }}</a>
+    <nav class="site-nav" id="siteNav" aria-label="Navigation">
+      {% if user.is_authenticated and user.role == 'client' %}
+        {% for section, items in nav_sections %}{% for label, name, icon in items %}
+          <a href="{% url name %}" class="{% if request.resolver_match.url_name == name %}active{% endif %}">{{ label }}</a>
+        {% endfor %}{% endfor %}
+      {% else %}
+        <a href="{% url 'home' %}#hotels">Nos hôtels</a>
+        <a href="{% url 'home' %}#sejour">Votre séjour</a>
+        <a href="{% url 'home' %}#evenements">Événements</a>
+      {% endif %}
+    </nav>
+    <div class="site-actions">
+      {% if not user.is_authenticated %}
+        <a class="quiet" href="{% url 'login' %}">Se connecter</a>
+        <a class="btn btn-primary" href="{% url 'signup' %}">Créer un compte</a>
+      {% elif user.role == 'client' %}
+        <a class="btn btn-light btn-sm position-relative" href="{% url 'notifications' %}" aria-label="Notifications"><i class="bi bi-bell"></i>{% if unread_notifications %}<span class="mono">{{ unread_notifications }}</span>{% endif %}</a>
+        <div class="dropdown">
+          <button class="btn btn-light btn-sm dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-person-circle"></i>{{ user.prenom }}</button>
+          <ul class="dropdown-menu dropdown-menu-end">
+            <li><a class="dropdown-item" href="{% url 'profile' %}">Mon compte</a></li>
+            <li><hr class="dropdown-divider"></li>
+            <li><form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="dropdown-item">Se déconnecter</button></form></li>
           </ul>
-        </li>
-        <li class="nav-item ms-lg-2">
-          {% if user.is_authenticated %}<a class="btn btn-gold rounded-pill px-4" href="{% url 'dashboard' %}"><i class="bi bi-speedometer2 me-1"></i>Mon tableau de bord</a>
-          {% else %}<a class="btn btn-gold rounded-pill px-4" href="{% url 'espace' 'client' %}"><i class="bi bi-person-circle me-1"></i>Espace client</a>{% endif %}
-        </li>
-      </ul>
+        </div>
+      {% else %}
+        <a class="btn btn-primary" href="{% url 'dashboard' %}">Mon espace</a>
+      {% endif %}
+      <button type="button" class="btn btn-light btn-sm site-menu-btn" data-site-menu aria-label="Menu" aria-controls="siteNav"><i class="bi bi-list"></i></button>
     </div>
   </div>
-</nav>
-{% if messages %}<div class="container" style="position:fixed;top:78px;left:0;right:0;z-index:1050">
-  {% for m in messages %}<div class="alert alert-{% if m.tags == 'error' %}danger{% else %}{{ m.tags|default:'info' }}{% endif %} alert-dismissible fade show shadow">{{ m }}<button class="btn-close" data-bs-dismiss="alert"></button></div>{% endfor %}</div>{% endif %}
+</header>
 {% block body %}{% endblock %}
+<footer class="site-foot">
+  <div class="wrap d-flex flex-wrap justify-content-between gap-3">
+    <div><span class="brand mb-1"><img src="{% static 'img/logo.svg' %}?v={{ ASSET_VERSION }}" alt="">{{ HOTEL_NAME }}</span>
+      <div>Groupe hôtelier · Tunisie · contact@hotel.local</div></div>
+    <div class="d-flex flex-wrap gap-4 align-items-end">
+      <a href="{% url 'home' %}#hotels">Nos hôtels</a>
+      {% if not user.is_authenticated %}<a href="{% url 'login' %}">Espace personnel</a>{% endif %}
+      <span>© {% now "Y" %} {{ HOTEL_NAME }}</span>
+    </div>
+  </div>
+</footer>
 <script src="{% static 'vendor/bootstrap/js/bootstrap.bundle.min.js' %}"></script>
-<script src="{% static 'site.js' %}"></script>
+<script src="{% static 'site.js' %}?v={{ ASSET_VERSION }}"></script>
 </body></html>

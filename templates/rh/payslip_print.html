@@ -1,0 +1,27 @@
+{% extends 'base.html' %}{% block title %}Fiche de paie {{ slip.month|date:"m/Y" }}{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap gap-2 mb-3 no-print">
+  <a class="btn btn-light" href="javascript:history.back()"><i class="bi bi-arrow-left"></i>Retour</a>
+  <button class="btn btn-primary" onclick="window.print()"><i class="bi bi-printer"></i>Imprimer / PDF</button>
+</div>
+<div class="card card-clean invoice-sheet" style="max-width:820px"><div class="card-body p-4 p-lg-5">
+  <div class="d-flex flex-wrap justify-content-between gap-3 mb-4">
+    <div><div class="h4 mb-1">{{ slip.hotel.name }}</div><div class="small text-secondary">{{ slip.hotel.address }}<br>{{ slip.hotel.city }}, {{ slip.hotel.country }}</div></div>
+    <div class="text-end"><div class="h5 mb-1">BULLETIN DE PAIE</div><div class="small">{{ slip.month|date:"F Y"|capfirst }}</div>
+      <span class="badge {% if slip.status == 'paid' %}text-bg-success{% else %}text-bg-warning{% endif %} mt-1">{% if slip.status == 'paid' %}Payé le {{ slip.paid_at|date:"d/m/Y" }} · {{ slip.get_method_display|lower }}{% else %}À verser{% endif %}</span></div>
+  </div>
+  <div class="row g-3 mb-4 small">
+    <div class="col-sm-6"><div class="text-secondary">Salarié</div><b>{{ slip.user.full_name }}</b><br>CIN {{ slip.user.cin }}<br>{{ slip.user.contract.position|default:slip.user.role_label }}</div>
+    <div class="col-sm-6 text-sm-end"><div class="text-secondary">Contrat</div>{% if slip.user.contract %}{{ slip.user.contract.get_contract_type_display }} depuis le {{ slip.user.contract.start_date|date:"d/m/Y" }}<br>{{ slip.user.contract.weekly_hours }} h / semaine{% else %}—{% endif %}</div>
+  </div>
+  <table class="table align-middle"><thead><tr><th>Élément</th><th class="text-end">Montant</th></tr></thead><tbody>
+    <tr><td>Salaire de base</td><td class="text-end">{{ slip.base_salary|tnd }}</td></tr>
+    {% if slip.bonus %}<tr><td>Primes</td><td class="text-end">{{ slip.bonus|tnd }}</td></tr>{% endif %}
+    {% if slip.overtime %}<tr><td>Heures supplémentaires</td><td class="text-end">{{ slip.overtime|tnd }}</td></tr>{% endif %}
+    <tr><th>Salaire brut</th><th class="text-end">{{ slip.gross|tnd }}</th></tr>
+    <tr><td>Cotisation CNSS salariale (9,18 %)</td><td class="text-end">− {{ slip.cnss|tnd }}</td></tr>
+    {% if slip.deductions %}<tr><td>Autres retenues{% if slip.note %} · {{ slip.note }}{% endif %}</td><td class="text-end">− {{ slip.deductions|tnd }}</td></tr>{% endif %}
+  </tbody><tfoot><tr><th>Net à payer</th><th class="text-end">{{ slip.net|tnd }}</th></tr></tfoot></table>
+  <p class="small text-secondary mb-0">Document établi par l'application de gestion. Hors impôt sur le revenu (IRPP).</p>
+</div></div>
+{% endblock %}

@@ -31,6 +31,9 @@
     <div class="col-md-6"><label class="form-label fw-semibold" for="id_persons">Nombre de personnes <small class="text-secondary fw-normal">(enfants inclus)</small></label>
       <input type="number" min="1" max="50" class="form-control {% if form.persons.errors %}is-invalid{% endif %}" id="id_persons" name="persons" value="{{ form.persons.value|default:'' }}">
       {% for e in form.persons.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
+    {% if form.fields.plan.queryset %}<div class="col-12"><label class="form-label fw-semibold" for="id_plan">Formule</label>
+      <select class="form-select" id="id_plan" name="plan">{% for p in form.fields.plan.queryset %}<option value="{{ p.pk }}" {% if form.plan.value|stringformat:'s' == p.pk|stringformat:'s' %}selected{% endif %}>{{ p.name }}{% if p.supplement %} · +{{ p.supplement|floatformat:"-2" }} TND par chambre et par nuit{% else %} · inclus{% endif %}</option>{% endfor %}</select>
+      {% for e in form.plan.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>{% endif %}
     <div class="col-md-6"><label class="form-label fw-semibold" for="id_rooms_count">Nombre de chambres à réserver</label>
       <input type="number" min="1" max="10" class="form-control {% if form.rooms_count.errors %}is-invalid{% endif %}" id="id_rooms_count" name="rooms_count" value="{{ form.rooms_count.value|default:'' }}">
       {% for e in form.rooms_count.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
@@ -117,7 +120,9 @@
     roomsBox.querySelectorAll('select').forEach(function(s){rooms.push(types[s.value]);});
     if(nights<1||!persons||!rooms.length){bd.textContent='Renseignez les dates, les personnes et les chambres.';$('total').textContent='0.00 TND';return;}
     var html='<div>'+nights+' nuit'+(nights>1?'s':'')+' · '+pay+' personne'+(pay>1?'s':'')+' payante'+(pay>1?'s':'')+(free?' ('+free+' enfant'+(free>1?'s':'')+' gratuit'+(free>1?'s':'')+')':'')+'</div>', total=0;
-    rooms.forEach(function(t,i){var a=t.price*nights*pay;total+=a;
+    var planSel=$('id_plan'), plan=planSel?D.plans.filter(function(p){return String(p.id)===planSel.value;})[0]:null, sup=plan?plan.supplement:0;
+    if(plan&&sup) html+='<div class="text-secondary">Formule '+esc(plan.name)+' : +'+fmt(sup)+' par chambre et par nuit</div>';
+    rooms.forEach(function(t,i){var a=(t.price+sup)*nights;total+=a;
       html+='<div class="d-flex justify-content-between"><span>Ch. '+(i+1)+' '+esc(t.label)+'</span><span>'+fmt(a)+'</span></div>';});
     document.querySelectorAll('input[name=services]:checked').forEach(function(c){
       var s=D.services.filter(function(x){return String(x.id)===c.value;})[0]; if(!s)return;
@@ -128,6 +133,7 @@
   function toggleKids(){kidsBox.classList.toggle('d-none',!kidsChk.checked);drawAges();calc();}
   kidsChk.addEventListener('change',toggleKids); kidsN.addEventListener('input',function(){drawAges();calc();});
   ages.addEventListener('input',calc); roomsN.addEventListener('input',function(){drawRooms();calc();});
+  if($('id_plan'))$('id_plan').addEventListener('change',calc);
   ['id_check_in','id_check_out','id_persons'].forEach(function(i){$(i).addEventListener('input',calc);$(i).addEventListener('change',calc);});
   document.querySelectorAll('input[name=services]').forEach(function(c){c.addEventListener('change',calc);});
   toggleKids(); drawRooms(); calc();

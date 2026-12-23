@@ -27,6 +27,12 @@ def make_image(name='pic.png', size=(24, 24), color='tomato'):
     return SimpleUploadedFile(name, buf.getvalue(), content_type='image/png')
 
 
+def make_hotel(owner, name='Sea Palace'):
+    from gestion_hotel.models import Hotel
+    return Hotel.objects.create(owner=owner, name=name, phone='+21671123456', stars=4, country='Tunisie',
+                                city='Hammamet', address='x', completed_step=3)
+
+
 @override_settings(MEDIA_ROOT=TMP_MEDIA)
 class ChefSpaceTests(TestCase):
     @classmethod
@@ -56,11 +62,16 @@ class ChefSpaceTests(TestCase):
             'clean@service.com', PWD, role=ROLE_CLEANER, cin='20000012',
             nom='Clean', prenom='Nour', telephone='+21650000014',
         )
+        # le chef travaille dans UN hôtel : menus et stock sont ceux de cet hôtel
+        self.hotel = make_hotel(self.admin)
+        for u in (self.chef, self.recep, self.cleaner):
+            u.hotel = self.hotel
+            u.save(update_fields=['hotel'])
 
     # ------------------------------------------------------------------ Contrôle d'accès
     def test_only_chef_can_access_chef_crud(self):
-        menu = Menu.objects.create(date=self.today, name='Salade', price=Decimal('12.00'))
-        stock = StockProduct.objects.create(name='Tomates', category=StockProduct.LEGUMES, quantity=10)
+        menu = Menu.objects.create(hotel=self.hotel, date=self.today, name='Salade', price=Decimal('12.00'))
+        stock = StockProduct.objects.create(hotel=self.hotel, name='Tomates', category=StockProduct.LEGUMES, quantity=10)
         urls = [
             reverse('menu_today'),
             reverse('menu_today_add'),
@@ -90,17 +101,21 @@ class ChefSpaceTests(TestCase):
     # ------------------------------------------------------------------ Dashboard chef
     def test_chef_dashboard_displays_today_menu_and_low_stock(self):
         Menu.objects.create(
+            hotel=self.hotel,
             date=self.today, name='Couscous Royal', category=Menu.PLAT,
             image=make_image('couscous.png'),
         )
         Menu.objects.create(
+            hotel=self.hotel,
             date=self.today - timedelta(days=1), name='Ancien Plat',
         )
         StockProduct.objects.create(
+            hotel=self.hotel,
             name='Carottes', category=StockProduct.LEGUMES, quantity=2, threshold=5,
             image=make_image('carottes.png'),
         )
         StockProduct.objects.create(
+            hotel=self.hotel,
             name='Pommes', category=StockProduct.FRUITS, quantity=20, threshold=5,
         )
         self.client.force_login(self.chef)
@@ -159,7 +174,7 @@ class ChefSpaceTests(TestCase):
         self.assertFalse(bool(dish.image))
 
         # Yesterday's dish is NOT editable/deletable via menu_today_*
-        old = Menu.objects.create(date=self.today - timedelta(days=1), name='Hier')
+        old = Menu.objects.create(hotel=self.hotel, date=self.today - timedelta(days=1), name='Hier')
         self.assertEqual(self.client.get(reverse('menu_today_edit', args=[old.pk])).status_code, 404)
         self.assertEqual(self.client.post(reverse('menu_today_delete', args=[old.pk])).status_code, 404)
 
@@ -277,7 +292,12 @@ class ChefRegressionTests(TestCase):
                                              nom='C', prenom='C', telephone='+21650000020')
         self.guest = User.objects.create_user('g2@booking.com', PWD, role=ROLE_CLIENT, cin='30000020',
                                               nom='G', prenom='G', telephone='+21650000021')
-        Menu.objects.create(name='Couscous', category=Menu.PLAT)          # prix non saisi par le chef
+        owner = User.objects.create_user('o2@admin.com', PWD, role=ROLE_ADMIN, cin='10000020', nom='O', prenom='O',
+                                         telephone='+21650000022')
+        self.hotel = make_hotel(owner)
+        self.chef.hotel = self.hotel
+        self.chef.save(update_fields=['hotel'])
+        Menu.objects.create(hotel=self.hotel, name='Couscous', category=Menu.PLAT)          # prix non saisi par le chef
 
     def test_invalid_date_filter_is_ignored_instead_of_crashing(self):
         self.client.force_login(self.chef)
@@ -291,3 +311,22 @@ class ChefRegressionTests(TestCase):
         self.assertNotContains(self.client.get(reverse('client_menu')), '0.00 TND')
         self.client.logout()
         self.assertNotContains(self.client.get(reverse('home')), '0 TND</div>')
+
+    def test_each_chef_only_sees_his_own_hotel_kitchen(self):
+        other = make_hotel(self.hotel.owner, name='Mountain Lodge')
+        foreign_dish = Menu.objects.create(hotel=other, name='Plat étranger', category=Menu.PLAT)
+        foreign_stock = StockProduct.objects.create(hotel=other, name='Stock étranger', category=StockProduct.FRUITS,
+                                                    quantity=1, threshold=5)
+        self.client.force_login(self.chef)
+        self.assertNotContains(self.client.get(reverse('menu_today')), 'Plat étranger')
+        self.assertNotContains(self.client.get(reverse('stock_list')), 'Stock étranger')
+        self.assertNotContains(self.client.get(reverse('dashboard')), 'Stock étranger')
+        self.assertEqual(self.client.get(reverse('menu_edit', args=[foreign_dish.pk])).status_code, 404)
+        self.assertEqual(self.client.post(reverse('stock_delete', args=[foreign_stock.pk])).status_code, 404)
+        # un plat créé par le chef est rattaché à son hôtel
+        self.client.post(reverse('menu_today_add'), {'name': 'Ojja', 'category': Menu.PLAT})
+        self.assertEqual(Menu.objects.get(name='Ojja').hotel, self.hotel)
+        # un chef sans hôtel voit une page explicative, pas la cuisine des autres
+        self.chef.hotel = None
+        self.chef.save(update_fields=['hotel'])
+        self.assertContains(self.client.get(reverse('menu_today')), 'Aucun hôtel assigné', status_code=403)

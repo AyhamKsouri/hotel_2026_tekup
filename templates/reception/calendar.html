@@ -30,7 +30,7 @@
     {% for d in days %}<th class="text-center {% if d == today %}cal-today{% endif %}">{{ d|date:"D" }}<br>{{ d|date:"d/m" }}</th>{% endfor %}</tr></thead>
   <tbody>
   {% for row in grid %}<tr>
-    <th class="cal-room"><b>{{ row.room.number }}</b><div class="small text-secondary fw-normal">{{ row.room.get_category_display }} · {{ row.room.price_per_night|floatformat:0 }} TND</div></th>
+    <th class="cal-room"><span class="key">{{ row.room.number }}</span><div class="small text-secondary fw-normal">{{ row.room.get_category_display }} · {{ row.room.price_per_night|floatformat:0 }} TND</div></th>
     {% for c in row.cells %}
       {% if c.res %}
         <td class="cal-{{ c.res.status }}{% if c.day == today %} cal-today{% endif %}" title="#{{ c.res.pk }} · {{ c.res.client.full_name }} · {{ c.res.check_in|date:'d/m' }} → {{ c.res.check_out|date:'d/m' }} · {{ c.res.get_status_display }}">
@@ -49,4 +49,5 @@
 </table>
 {% else %}<div class="text-center text-secondary p-5"><i class="bi bi-calendar-x fs-1"></i><p class="mb-0">Aucune chambre dans cette catégorie.</p></div>{% endif %}
 </div></div>
+{% include 'includes/pager.html' %}
 {% endblock %}

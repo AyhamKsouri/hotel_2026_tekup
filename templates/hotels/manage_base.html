@@ -1,0 +1,16 @@
+{% extends 'base.html' %}{% block title %}{{ hotel.name }}{% endblock %}
+{% block content %}
+<a class="back-link" href="{% url 'hotel_list' %}"><i class="bi bi-arrow-left"></i>Mes hôtels</a>
+<div class="page-head">
+  <div><h1>{{ hotel.name }} <span class="stars">{% for i in "12345" %}{% if forloop.counter <= hotel.stars %}★{% endif %}{% endfor %}</span></h1>
+    <p>{{ hotel.city }}, {{ hotel.country }} · {{ hotel.total_rooms }} chambre{{ hotel.total_rooms|pluralize }}</p></div>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-outline-secondary" href="{% url 'room_availability' %}?hotel={{ hotel.pk }}"><i class="bi bi-door-closed"></i>Tableau des chambres</a>
+    <a class="btn btn-outline-secondary" href="{% url 'client_hotel_detail' hotel.pk %}" target="_blank" rel="noopener"><i class="bi bi-eye"></i>Voir comme un client</a>
+  </div>
+</div>
+<nav class="tabs" aria-label="Fiche de l'hôtel">
+  {% for name, label, icon in tabs %}<a class="tab{% if name == tab %} on{% endif %}" href="{% url name hotel.pk %}"><i class="bi {{ icon }}"></i>{{ label }}</a>{% endfor %}
+</nav>
+{% block tab %}{% endblock %}
+{% endblock %}

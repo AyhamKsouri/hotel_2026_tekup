@@ -1,0 +1,45 @@
+{% extends 'base.html' %}{% block title %}{{ emp.full_name }}{% endblock %}
+{% block content %}
+<a class="back-link" href="{% url 'rh_team' %}"><i class="bi bi-arrow-left"></i>Équipe</a>
+<div class="page-head">
+  <div class="person lg"><span class="avatar role-{{ emp.role }}">{{ emp|initials }}</span><span><h1>{{ emp.full_name }}</h1><small>{{ emp.role_label }} · {{ emp.hotel.name }}{% if not emp.is_active %} · <b class="text-danger">compte désactivé</b>{% endif %}</small></span></div>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-outline-secondary" href="{% url 'rh_employee_edit' emp.pk %}"><i class="bi bi-pencil"></i>Modifier</a>
+    <form method="post" action="{% url 'rh_employee_toggle' emp.pk %}">{% csrf_token %}<button class="btn {% if emp.is_active %}btn-outline-danger{% else %}btn-outline-success{% endif %}">{% if emp.is_active %}<i class="bi bi-person-dash"></i>Départ : désactiver le compte{% else %}<i class="bi bi-person-check"></i>Réactiver{% endif %}</button></form>
+  </div>
+</div>
+{% if on_leave %}<div class="alert alert-info">En {{ on_leave.get_kind_display|lower }} jusqu'au {{ on_leave.end|date:"l j F" }}.</div>{% endif %}
+<div class="row g-3">
+  <div class="col-lg-5">
+    <div class="card card-clean mb-3"><div class="card-body">
+      <h2 class="panel-title mb-3">Contrat</h2>
+      {% if contract %}<dl class="facts">
+        <dt>Poste</dt><dd>{{ contract.position }}</dd>
+        <dt>Contrat</dt><dd>{{ contract.get_contract_type_display }}{% if contract.end_date %} jusqu'au {{ contract.end_date|date:"d/m/Y" }}{% if contract.ends_soon %} <span class="status bad">bientôt</span>{% endif %}{% endif %}</dd>
+        <dt>Embauche</dt><dd>{{ contract.start_date|date:"d/m/Y" }}</dd>
+        <dt>Salaire brut</dt><dd class="num">{{ contract.base_salary|tnd }} / mois</dd>
+        <dt>Horaire</dt><dd>{{ contract.weekly_hours }} h / semaine</dd>
+        <dt>Congés {{ today.year }}</dt><dd>{{ leave_used }} pris · <b>{{ leave_left }}</b> restant{{ leave_left|pluralize }} sur {{ contract.annual_leave_days }}</dd>
+      </dl>{% else %}<div class="empty"><i class="bi bi-file-earmark-text"></i>Pas encore de contrat. <a href="{% url 'rh_employee_edit' emp.pk %}">L'ajouter</a></div>{% endif %}
+    </div></div>
+    <div class="card card-clean"><div class="card-body">
+      <h2 class="panel-title mb-3">Coordonnées</h2>
+      <dl class="facts"><dt>E-mail</dt><dd>{{ emp.email }}</dd><dt>Téléphone</dt><dd>{{ emp.telephone }}</dd><dt>CIN</dt><dd class="mono">{{ emp.cin }}</dd></dl>
+    </div></div>
+  </div>
+  <div class="col-lg-7">
+    <div class="card card-clean mb-3"><div class="card-body">
+      <h2 class="panel-title mb-2">Fiches de paie</h2>
+      {% for p in payslips %}<div class="task"><div class="who-line"><b>{{ p.month|date:"F Y"|capfirst }}</b><div>Net {{ p.net|tnd }} · {{ p.get_status_display }}{% if p.paid_at %} le {{ p.paid_at|date:"d/m/Y" }}{% endif %}</div></div>
+        <a class="btn btn-sm btn-outline-secondary" href="{% url 'rh_payslip_print' p.pk %}"><i class="bi bi-printer"></i>Voir</a></div>
+      {% empty %}<p class="small text-secondary mb-0">Aucune fiche. Elles se préparent depuis <a href="{% url 'rh_payroll' %}">Paie</a>.</p>{% endfor %}
+    </div></div>
+    <div class="card card-clean"><div class="card-body">
+      <h2 class="panel-title mb-2">Congés et absences</h2>
+      {% for l in leaves %}<div class="task"><div class="who-line"><b>{{ l.get_kind_display }}</b><div>{{ l.start|date:"d/m/Y" }} → {{ l.end|date:"d/m/Y" }} · {{ l.days }} jour{{ l.days|pluralize }}{% if l.reason %} · {{ l.reason }}{% endif %}</div></div>
+        <span class="status {% if l.status == 'approved' %}ok{% elif l.status == 'pending' %}warn{% elif l.status == 'refused' %}bad{% endif %}">{{ l.get_status_display }}</span></div>
+      {% empty %}<p class="small text-secondary mb-0">Aucune absence enregistrée.</p>{% endfor %}
+    </div></div>
+  </div>
+</div>
+{% endblock %}
