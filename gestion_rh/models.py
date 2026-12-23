@@ -15,6 +15,8 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.utils import timezone
 
+from account.storage import private_storage
+
 # cotisation sociale (CNSS) à la charge du salarié, en Tunisie : 9,18 % du salaire brut
 CNSS_EMPLOYEE_RATE = Decimal('0.0918')
 CENTS = Decimal('0.01')
@@ -204,6 +206,231 @@ class Leave(models.Model):
                     raise ValidationError('Cet employé a déjà une absence demandée ou acceptée sur ces dates.')
 
 
+# ======================================================================
+# RECRUTEMENT : les professionnels s'inscrivent eux-mêmes, les hôtels recrutent
+#   propriétaire (admin) -> recrute le RH de ses hôtels
+#   RH -> recrute réception, cuisine, ménage pour SON hôtel
+#   un professionnel sans hôtel ne voit que les offres d'emploi, ses candidatures et ses propositions
+# ======================================================================
+def cv_path(instance, filename):
+    import uuid
+    return f'cv/{instance.user_id}/{uuid.uuid4().hex}.pdf'
+
+
+def photo_path(instance, filename):
+    import uuid
+    ext = filename.rsplit('.', 1)[-1].lower() if '.' in filename else 'jpg'
+    return f'profiles/{instance.user_id}/{uuid.uuid4().hex}.{ext}'
+
+
+class StaffProfile(models.Model):
+    """Profil professionnel (le « CV ») d'un employé d'hôtel, avec ou sans emploi."""
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='staff_profile')
+    headline = models.CharField('titre du profil', max_length=120, blank=True,
+                                help_text='Ex. « Chef de partie, 6 ans en hôtel 5 étoiles ».')
+    photo = models.ImageField('photo', upload_to=photo_path, blank=True)
+    city = models.CharField('ville', max_length=80, blank=True)
+    mobile = models.BooleanField('prêt à déménager', default=False)
+    available_from = models.DateField('disponible à partir du', null=True, blank=True)
+    years_experience = models.PositiveSmallIntegerField('années d\'expérience', default=0,
+                                                        validators=[MaxValueValidator(60)])
+    desired_salary = models.DecimalField('salaire souhaité (brut, TND)', max_digits=10, decimal_places=2,
+                                         null=True, blank=True, validators=[MinValueValidator(0)])
+    languages = models.CharField('langues', max_length=200, blank=True, help_text='Ex. arabe, français, anglais')
+    skills = models.CharField('compétences', max_length=300, blank=True,
+                              help_text='Séparées par des virgules : Opera PMS, accueil VIP, pâtisserie…')
+    about = models.TextField('présentation', blank=True)
+    cv = models.FileField('CV (PDF)', upload_to=cv_path, blank=True, storage=private_storage)
+    open_to_work = models.BooleanField('visible des recruteurs', default=True,
+                                       help_text='Décochez pour ne plus apparaître dans la liste des candidats.')
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'profil professionnel'
+
+    def __str__(self):
+        return f'Profil de {self.user}'
+
+    def skill_list(self):
+        return [x.strip() for x in self.skills.split(',') if x.strip()]
+
+    def completeness(self):
+        """Pourcentage de remplissage (un profil complet est mieux classé chez les recruteurs)."""
+        checks = [self.headline, self.city, self.about, self.skills, self.languages, self.cv,
+                  self.available_from, self.years_experience, self.experiences.exists()]
+        return round(100 * sum(1 for c in checks if c) / len(checks))
+
+
+class Experience(models.Model):
+    profile = models.ForeignKey(StaffProfile, on_delete=models.CASCADE, related_name='experiences')
+    title = models.CharField('poste', max_length=100)
+    employer = models.CharField('établissement', max_length=120)
+    city = models.CharField('ville', max_length=80, blank=True)
+    start = models.DateField('début')
+    end = models.DateField('fin', null=True, blank=True, help_text='Vide si c\'est votre poste actuel.')
+    description = models.CharField('missions', max_length=300, blank=True)
+
+    class Meta:
+        ordering = ['-start']
+
+    def __str__(self):
+        return f'{self.title} – {self.employer}'
+
+
+class JobOfferQuerySet(models.QuerySet):
+    def visible(self):
+        """Offres ouvertes d'hôtels validés, dont la date limite n'est pas passée."""
+        today = timezone.localdate()
+        return (self.filter(status=JobOffer.OPEN, hotel__status='approved', hotel__completed_step__gte=3)
+                .filter(models.Q(deadline__isnull=True) | models.Q(deadline__gte=today)))
+
+
+class JobOffer(models.Model):
+    DRAFT, OPEN, CLOSED, FILLED = 'draft', 'open', 'closed', 'filled'
+    STATUS_CHOICES = [(DRAFT, 'Brouillon'), (OPEN, 'Publiée'), (CLOSED, 'Fermée'), (FILLED, 'Pourvue')]
+
+    hotel = models.ForeignKey('gestion_hotel.Hotel', on_delete=models.CASCADE, related_name='job_offers')
+    role = models.CharField('métier', max_length=20)
+    title = models.CharField('intitulé du poste', max_length=120)
+    contract_type = models.CharField('contrat', max_length=8, choices=Contract.TYPE_CHOICES, default=Contract.CDI)
+    salary_min = models.DecimalField('salaire de (TND brut / mois)', max_digits=10, decimal_places=2, null=True,
+                                     blank=True, validators=[MinValueValidator(0)])
+    salary_max = models.DecimalField('à', max_digits=10, decimal_places=2, null=True, blank=True,
+                                     validators=[MinValueValidator(0)])
+    positions = models.PositiveSmallIntegerField('postes à pourvoir', default=1,
+                                                 validators=[MinValueValidator(1), MaxValueValidator(50)])
+    start_date = models.DateField('prise de poste', null=True, blank=True)
+    deadline = models.DateField('candidatures jusqu\'au', null=True, blank=True)
+    description = models.TextField('le poste')
+    requirements = models.TextField('profil recherché', blank=True)
+    status = models.CharField('statut', max_length=8, choices=STATUS_CHOICES, default=OPEN)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    objects = JobOfferQuerySet.as_manager()
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name = 'offre d\'emploi'
+
+    def __str__(self):
+        return f'{self.title} – {self.hotel.name}'
+
+    def clean(self):
+        if self.salary_min and self.salary_max and self.salary_max < self.salary_min:
+            raise ValidationError({'salary_max': 'Le maximum doit être supérieur au minimum.'})
+
+    @property
+    def role_label(self):
+        from account.models import ROLE_CHOICES
+        return dict(ROLE_CHOICES).get(self.role, self.role)
+
+    @property
+    def hired_count(self):
+        return self.applications.filter(status=Application.HIRED).count()
+
+
+class Application(models.Model):
+    APPLIED, SHORTLISTED, INTERVIEW, OFFER, HIRED, REJECTED, WITHDRAWN = (
+        'applied', 'shortlisted', 'interview', 'offer', 'hired', 'rejected', 'withdrawn')
+    STATUS_CHOICES = [(APPLIED, 'Reçue'), (SHORTLISTED, 'Présélectionnée'), (INTERVIEW, 'Entretien'),
+                      (OFFER, 'Proposition envoyée'), (HIRED, 'Embauché'), (REJECTED, 'Non retenue'),
+                      (WITHDRAWN, 'Retirée')]
+    OPEN_STATES = (APPLIED, SHORTLISTED, INTERVIEW, OFFER)
+    # étapes que le recruteur peut choisir à la main (OFFER et HIRED passent par une proposition)
+    MOVES = {APPLIED: (SHORTLISTED, REJECTED), SHORTLISTED: (INTERVIEW, REJECTED), INTERVIEW: (REJECTED,),
+             OFFER: (), HIRED: (), REJECTED: (), WITHDRAWN: ()}
+
+    offer = models.ForeignKey(JobOffer, on_delete=models.CASCADE, related_name='applications')
+    candidate = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='applications')
+    cover_letter = models.TextField('message au recruteur', blank=True)
+    status = models.CharField('statut', max_length=12, choices=STATUS_CHOICES, default=APPLIED)
+    interview_at = models.DateTimeField('entretien le', null=True, blank=True)
+    note = models.TextField('note interne du recruteur', blank=True)     # jamais montrée au candidat
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        constraints = [models.UniqueConstraint(fields=['offer', 'candidate'], name='uniq_application_per_offer')]
+
+    def __str__(self):
+        return f'Candidature de {self.candidate} – {self.offer}'
+
+    @property
+    def is_open(self):
+        return self.status in self.OPEN_STATES
+
+
+class JobProposal(models.Model):
+    """Proposition d'embauche envoyée par un recruteur : le candidat l'accepte ou la refuse avant expiration.
+    En l'acceptant, il est rattaché à l'hôtel et son contrat est créé avec ces conditions."""
+    PENDING, ACCEPTED, DECLINED, CANCELLED, EXPIRED = 'pending', 'accepted', 'declined', 'cancelled', 'expired'
+    STATUS_CHOICES = [(PENDING, 'En attente de réponse'), (ACCEPTED, 'Acceptée'), (DECLINED, 'Refusée'),
+                      (CANCELLED, 'Annulée'), (EXPIRED, 'Expirée')]
+
+    hotel = models.ForeignKey('gestion_hotel.Hotel', on_delete=models.CASCADE, related_name='job_proposals')
+    candidate = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='job_proposals')
+    application = models.ForeignKey(Application, null=True, blank=True, on_delete=models.SET_NULL,
+                                    related_name='proposals')
+    role = models.CharField('métier', max_length=20)
+    position = models.CharField('poste', max_length=100)
+    contract_type = models.CharField('contrat', max_length=8, choices=Contract.TYPE_CHOICES, default=Contract.CDI)
+    base_salary = models.DecimalField('salaire brut mensuel (TND)', max_digits=10, decimal_places=2,
+                                      validators=[MinValueValidator(0)])
+    weekly_hours = models.PositiveSmallIntegerField('heures par semaine', default=48,
+                                                    validators=[MinValueValidator(1), MaxValueValidator(60)])
+    start_date = models.DateField('prise de poste')
+    end_date = models.DateField('fin du contrat', null=True, blank=True,
+                                help_text='Obligatoire pour un CDD, un contrat saisonnier ou un stage.')
+    message = models.TextField('message au candidat', blank=True)
+    expires_on = models.DateField('réponse attendue avant le')
+    status = models.CharField('statut', max_length=10, choices=STATUS_CHOICES, default=PENDING)
+    sent_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+    answered_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f'Proposition {self.position} – {self.hotel.name} pour {self.candidate}'
+
+    def clean(self):
+        if self.contract_type in Contract.LIMITED and not self.end_date:
+            raise ValidationError({'end_date': 'Indiquez la fin de ce contrat.'})
+        if self.end_date and self.start_date and self.end_date < self.start_date:
+            raise ValidationError({'end_date': 'La fin doit être après la prise de poste.'})
+        if self.expires_on and self.expires_on < timezone.localdate():
+            raise ValidationError({'expires_on': 'La date de réponse est déjà passée.'})
+
+    @property
+    def is_expired(self):
+        return self.status == self.PENDING and self.expires_on < timezone.localdate()
+
+    @property
+    def role_label(self):
+        from account.models import ROLE_CHOICES
+        return dict(ROLE_CHOICES).get(self.role, self.role)
+
+
+class Employment(models.Model):
+    """Historique : qui a travaillé où, à quel poste, de quand à quand."""
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='employments')
+    hotel = models.ForeignKey('gestion_hotel.Hotel', on_delete=models.CASCADE, related_name='employments')
+    role = models.CharField('métier', max_length=20)
+    position = models.CharField('poste', max_length=100)
+    start = models.DateField('début')
+    end = models.DateField('fin', null=True, blank=True)
+    end_reason = models.CharField('motif de fin', max_length=200, blank=True)
+
+    class Meta:
+        ordering = ['-start']
+
+    def __str__(self):
+        return f'{self.user} – {self.position} à {self.hotel.name}'
+
+
 def on_leave_ids(day=None):
     """Identifiants des employés absents (congé accepté) ce jour-là."""
     return Leave.objects.on(day or timezone.localdate()).values_list('user_id', flat=True)
@@ -219,5 +446,6 @@ def next_months(n, start=None):
     return out
 
 
-__all__ = ['Contract', 'Payslip', 'Leave', 'CNSS_EMPLOYEE_RATE', 'money', 'month_start', 'month_end',
+__all__ = ['Contract', 'Payslip', 'Leave', 'StaffProfile', 'Experience', 'JobOffer', 'Application',
+           'JobProposal', 'Employment', 'CNSS_EMPLOYEE_RATE', 'money', 'month_start', 'month_end',
            'on_leave_ids', 'next_months', 'date']

@@ -1,0 +1,28 @@
+{% if forecast %}
+<div class="card card-clean mb-3"><div class="card-body">
+  <div class="d-flex justify-content-between align-items-baseline flex-wrap gap-2 mb-3">
+    <h2 class="panel-title">Occupation prévue · {{ forecast.nights|length }} prochaines nuits</h2>
+    <div class="fc-legend"><span><i class="fc-key fc-key-booked"></i>Déjà réservées</span><span><i class="fc-key fc-key-extra"></i>Réservations attendues</span></div>
+  </div>
+  <div class="fc-facts">
+    <div><span>7 prochaines nuits</span><b>{{ forecast.week_rate }} %</b></div>
+    <div><span>{{ forecast.nights|length }} prochaines nuits</span><b>{{ forecast.month_rate }} %</b><small>dont {{ forecast.booked_rate }} % déjà réservées</small></div>
+    <div><span>Nuit la plus chargée</span><b>{{ forecast.peak.date|date:"D j M" }}</b><small>{{ forecast.peak.rate }} % · {{ forecast.peak.forecast }} / {{ forecast.capacity }} chambres</small></div>
+  </div>
+  <div class="fc-chart" role="img" aria-label="Occupation prévue nuit par nuit, détail dans le tableau ci-dessous">
+    <div class="fc-axis"><span>100 %</span><span>50 %</span><span>0</span></div>
+    <div class="fc-plot">
+      {% for n in forecast.nights %}<div class="fc-col{% if n.weekend %} is-weekend{% endif %}" tabindex="0">
+        <div class="fc-bar{% if not n.extra %} no-extra{% endif %}"><div class="fc-extra" style="height:{{ n.h_extra|stringformat:'s' }}%"></div><div class="fc-booked" style="height:{{ n.h_booked|stringformat:'s' }}%"></div></div>
+        <div class="fc-tip"><b>{{ n.date|date:"l j F" }}</b><span>Prévision {{ n.rate }} % · {{ n.forecast }} chambres</span><span>Déjà réservées {{ n.booked }}</span><span>Attendues en plus {{ n.extra }}</span></div>
+        <span class="fc-x">{% if forloop.first or n.monday %}{{ n.date|date:"j M" }}{% endif %}</span>
+      </div>{% endfor %}
+    </div>
+  </div>
+  <details class="fc-table mt-3"><summary>Voir en tableau</summary>
+    <table class="table table-sm mt-2 mb-0"><thead><tr><th>Nuit</th><th class="text-end">Réservées</th><th class="text-end">Prévues</th><th class="text-end">Taux prévu</th></tr></thead>
+      <tbody>{% for n in forecast.nights %}<tr><td>{{ n.date|date:"D j M" }}</td><td class="text-end num">{{ n.booked }}</td><td class="text-end num">{{ n.forecast }}</td><td class="text-end num">{{ n.rate }} %</td></tr>{% endfor %}</tbody></table>
+  </details>
+  <p class="fc-note">Modèle {{ forecast.model }} appris sur 119 390 réservations réelles de deux hôtels (jeu de données public, 2015–2017) : il estime combien de réservations arrivent encore d'ici chaque nuit. Erreur moyenne au test : 2,5 % à 7 jours, 5 % à 60 jours.</p>
+</div></div>
+{% endif %}

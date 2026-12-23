@@ -1,0 +1,44 @@
+{% extends 'base.html' %}{% block title %}Mon profil et CV{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Mon profil et CV</h1><p>C'est ce que voient les recruteurs des hôtels. Profil rempli à {{ profile.completeness }} %.</p></div>
+  {% if not user.hotel %}<a class="btn btn-outline-secondary" href="{% url 'job_board' %}">Offres d'emploi</a>{% endif %}</div>
+<div class="bar mb-3" style="max-width:360px"><i style="width:{{ profile.completeness }}%"></i></div>
+<form method="post" enctype="multipart/form-data" novalidate>{% csrf_token %}
+<div class="row g-3">
+  <div class="col-lg-7"><div class="card card-clean"><div class="card-body">
+    <h2 class="panel-title mb-3">Profil</h2>
+    {% for e in form.non_field_errors %}<div class="alert alert-danger">{{ e }}</div>{% endfor %}
+    <div class="row g-3">{% for f in form %}{% if f.name != 'mobile' and f.name != 'open_to_work' and f.name != 'photo' and f.name != 'cv' %}
+      <div class="{% if f.name == 'about' or f.name == 'headline' or f.name == 'skills' %}col-12{% else %}col-sm-6{% endif %}"><label class="form-label fw-semibold" for="{{ f.id_for_label }}">{{ f.label|capfirst }}</label>{{ f }}
+        {% if f.help_text %}<div class="form-text">{{ f.help_text }}</div>{% endif %}{% for e in f.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>{% endif %}{% endfor %}
+      <div class="col-12 d-flex flex-wrap gap-4">
+        <label class="d-flex gap-2 align-items-center">{{ form.mobile }}<span>{{ form.mobile.label|capfirst }}</span></label>
+        <label class="d-flex gap-2 align-items-center">{{ form.open_to_work }}<span>{{ form.open_to_work.label|capfirst }}</span></label></div>
+    </div>
+  </div></div></div>
+  <div class="col-lg-5"><div class="card card-clean mb-3"><div class="card-body">
+    <h2 class="panel-title mb-3">Photo et CV</h2>
+    {% if profile.photo %}<img src="{{ profile.photo.url }}" alt="" class="rounded mb-2" style="width:96px;height:96px;object-fit:cover">{% endif %}
+    <label class="form-label fw-semibold" for="{{ form.photo.id_for_label }}">Photo</label>{{ form.photo }}{% for e in form.photo.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+    <label class="form-label fw-semibold mt-3" for="{{ form.cv.id_for_label }}">CV (PDF)</label>
+    {% if profile.cv %}<div class="small mb-1"><a href="{% url 'cv_download' user.pk %}"><i class="bi bi-file-earmark-pdf"></i>Voir mon CV actuel</a></div>{% endif %}
+    {{ form.cv }}{% for e in form.cv.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+    <div class="form-text">Visible uniquement des recruteurs des hôtels.</div>
+  </div></div></div>
+  <div class="col-12"><div class="card card-clean"><div class="card-body">
+    <h2 class="panel-title mb-3">Expériences</h2>
+    {{ exps.management_form }}{% for e in exps.non_form_errors %}<div class="alert alert-danger">{{ e }}</div>{% endfor %}
+    {% for f in exps.forms %}<div class="row g-2 mb-2 pb-2 border-bottom align-items-end">{% for h in f.hidden_fields %}{{ h }}{% endfor %}
+      <div class="col-md-3"><label class="form-label small">{{ f.title.label|capfirst }}</label>{{ f.title }}{% for e in f.title.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
+      <div class="col-md-3"><label class="form-label small">{{ f.employer.label|capfirst }}</label>{{ f.employer }}</div>
+      <div class="col-md-2"><label class="form-label small">{{ f.city.label|capfirst }}</label>{{ f.city }}</div>
+      <div class="col-6 col-md-2"><label class="form-label small">{{ f.start.label|capfirst }}</label>{{ f.start }}</div>
+      <div class="col-6 col-md-2"><label class="form-label small">{{ f.end.label|capfirst }}</label>{{ f.end }}{% for e in f.end.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
+      <div class="col-md-10"><label class="form-label small">{{ f.description.label|capfirst }}</label>{{ f.description }}</div>
+      <div class="col-md-2">{% if f.instance.pk %}<label class="small d-flex gap-2 align-items-center">{{ f.DELETE }}Supprimer</label>{% endif %}</div>
+    </div>{% endfor %}
+  </div></div></div>
+</div>
+<button class="btn btn-primary btn-lg mt-3"><i class="bi bi-check2"></i>Enregistrer mon profil</button>
+</form>
+{% endblock %}

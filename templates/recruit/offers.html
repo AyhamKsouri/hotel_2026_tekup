@@ -1,0 +1,24 @@
+{% extends 'base.html' %}{% block title %}Recrutement{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>{% if user.role == 'admin' %}Recruter un RH{% else %}Recrutement{% endif %}</h1>
+    <p>{% if user.role == 'admin' %}Vous recrutez le responsable RH de chaque hôtel ; il recrute ensuite son équipe.{% else %}Publiez vos offres, suivez les candidatures, ou proposez directement un poste depuis la liste des candidats.{% endif %}</p></div>
+  <div class="d-flex flex-wrap gap-2"><a class="btn btn-outline-secondary" href="{% url 'recruit_talent' %}"><i class="bi bi-person-lines-fill"></i>Parcourir les candidats</a>
+    {% if hotels %}<a class="btn btn-primary" href="{% url 'recruit_offer_new' %}"><i class="bi bi-plus-lg"></i>Nouvelle offre</a>{% endif %}</div>
+</div>
+{% for h in pending_hotels %}<div class="alert alert-warning"><b>{{ h.name }}</b> : {{ h.get_status_display|lower }}. Un hôtel recrute une fois validé par le super-administrateur. <a href="{% url 'hotel_verify' h.pk %}">Voir la vérification</a></div>{% endfor %}
+{% if proposals_pending %}<div class="action-bar"><div><b>{{ proposals_pending }} proposition{{ proposals_pending|pluralize }} en attente de réponse</b><span>Le candidat est prévenu ; vous l'êtes dès qu'il répond.</span></div><a class="btn btn-outline-secondary" href="{% url 'recruit_proposals' %}">Voir</a></div>{% endif %}
+<form method="get" class="toolbar"><select class="form-select w-auto" name="statut" aria-label="Statut" onchange="this.form.submit()"><option value="">Toutes les offres</option>{% for v, l in statuses %}<option value="{{ v }}" {% if v == status %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></form>
+<div class="card card-clean"><div class="table-responsive">
+{% if page.object_list %}<table class="table table-hover align-middle mb-0"><thead><tr><th>Offre</th><th>Hôtel</th><th>Contrat</th><th class="text-end">Candidatures</th><th>Statut</th><th></th></tr></thead><tbody>
+{% for o in page.object_list %}<tr>
+  <td><a class="fw-medium" href="{% url 'recruit_offer' o.pk %}">{{ o.title }}</a><div class="small text-secondary">{{ o.role_label }} · {{ o.positions }} poste{{ o.positions|pluralize }}{% if o.deadline %} · jusqu'au {{ o.deadline|date:"d/m" }}{% endif %}</div></td>
+  <td>{{ o.hotel.name }}</td><td>{{ o.get_contract_type_display }}</td>
+  <td class="text-end num">{{ o.n_app }}{% if o.n_new %} <span class="status warn">{{ o.n_new }} nouvelle{{ o.n_new|pluralize }}</span>{% endif %}</td>
+  <td><span class="status {% if o.status == 'open' %}ok{% elif o.status == 'filled' %}info{% endif %}">{{ o.get_status_display }}</span></td>
+  <td class="text-end"><a class="btn btn-sm btn-outline-secondary" href="{% url 'recruit_offer' o.pk %}">Candidatures</a></td>
+</tr>{% endfor %}</tbody></table>
+{% else %}<div class="empty"><i class="bi bi-briefcase"></i>Aucune offre. {% if hotels %}<a href="{% url 'recruit_offer_new' %}">Publier la première</a>{% endif %}</div>{% endif %}
+</div></div>
+{% include 'includes/pager.html' %}
+{% endblock %}

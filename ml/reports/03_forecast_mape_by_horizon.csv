@@ -1,0 +1,8 @@
+model,7,14,30,60,moyenne
+Random Forest (pick-up),2.6,3.3,4.0,5.3,3.8
+XGBoost (pick-up),2.7,3.4,4.2,5.5,4.0
+Pick-up classique,2.6,3.7,5.1,6.8,4.6
+Prophet,6.0,6.0,6.0,6.0,6.0
+Même jour l'an dernier,7.0,7.0,7.0,7.0,7.0
+XGBoost (calendrier),9.1,9.1,9.1,9.1,9.1
+Random Forest (calendrier),9.2,9.2,9.2,9.2,9.2

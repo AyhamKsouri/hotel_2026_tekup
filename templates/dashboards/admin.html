@@ -3,15 +3,18 @@
 {% block actions %}<a class="btn btn-light" href="{% url 'rh_employee_add' %}"><i class="bi bi-person-plus"></i>Nouvel employé</a>
 <a class="btn btn-primary" href="{% url 'hotel_new' %}"><i class="bi bi-plus-lg"></i>Nouvel hôtel</a>{% endblock %}
 {% block main %}
+{% if to_review %}<div class="action-bar"><div><b>{{ to_review }} hôtel{{ to_review|pluralize }} à vérifier</b><span>Ils restent invisibles tant que vous ne les avez pas validés.</span></div><a class="btn btn-primary" href="{% url 'review_queue' %}">Examiner</a></div>{% endif %}
+{% for h in unverified %}<div class="action-bar"><div><b>{{ h.name }} : {{ h.get_status_display|lower }}</b><span>{% if h.status == 'pending' %}En cours de vérification par le super-administrateur.{% elif h.status == 'changes' %}Des modifications sont demandées.{% else %}L'hôtel n'est pas visible des clients.{% endif %}</span></div><a class="btn btn-outline-secondary" href="{% url 'hotel_verify' h.pk %}">Vérification</a></div>{% endfor %}
 <div class="card">
   <div class="card-body pb-2"><h2 class="panel-title">Vos hôtels aujourd'hui</h2></div>
   {% if hotel_rows %}
   <div class="table-responsive"><table class="table align-middle">
-    <thead><tr><th>Hôtel</th><th>Occupation</th><th class="text-end">Clients présents</th><th class="text-end">Arrivées attendues</th>
+    <thead><tr><th>Hôtel</th><th>Occupation</th><th class="text-end" title="Taux d'occupation prévu en moyenne sur les 7 prochaines nuits">Prévue 7 nuits</th><th class="text-end">Clients présents</th><th class="text-end">Arrivées attendues</th>
       <th class="text-end">Demandes à traiter</th><th class="text-end">Encaissé ce mois</th><th>Personnel</th></tr></thead>
     <tbody>{% for r in hotel_rows %}<tr>
       <td><a class="fw-semibold text-decoration-none" href="{% url 'hotel_detail' r.hotel.pk %}">{{ r.hotel.name }}</a><div class="small text-secondary">{{ r.hotel.city }} · {{ r.rooms }} chambres</div></td>
       <td><div class="d-flex align-items-center gap-2"><div class="bar flex-grow-1"><i style="width:{{ r.occupancy }}%"></i></div><span class="small num">{{ r.occupancy }} %</span></div></td>
+      <td class="text-end num">{% if r.forecast7 is not None %}{{ r.forecast7 }} %{% else %}<span class="text-muted">–</span>{% endif %}</td>
       <td class="text-end">{{ r.in_house }}</td>
       <td class="text-end">{{ r.arrivals }}{% if r.late %} <span class="status bad" title="arrivées en retard">+{{ r.late }} en retard</span>{% endif %}</td>
       <td class="text-end">{% if r.pending %}<span class="status warn">{{ r.pending }}</span>{% else %}0{% endif %}</td>

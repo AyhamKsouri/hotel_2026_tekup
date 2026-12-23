@@ -191,15 +191,16 @@ class SeedDemoTests(TestCase):
 
         from django.core.management import call_command
         call_command('seed_demo', stdout=StringIO())
-        self.assertEqual(Hotel.objects.count(), 7)
+        self.assertEqual(Hotel.objects.public().count(), 7)
+        self.assertEqual(Hotel.objects.get(name='Hôtel Les Jasmins').status, Hotel.PENDING)    # à vérifier
         self.assertEqual(Hotel.objects.get(name='Royal Hammamet Resort').rooms.count(), 300)
         for email in ('admin@admin.com', 'gerant@service.com', 'leila@service.com', 'rh.royal@service.com',
                       'reception1.royal@service.com', 'chef1.royal@service.com', 'menage1.royal@service.com',
-                      'client@mail.tn'):
+                      'client@mail.tn', 'chef.libre@pro.tn', 'proprio@service.com'):
             self.assertTrue(User.objects.get(email=email).check_password(PWD), email)
         for room in Room.objects.filter(hotel__name='Royal Hammamet Resort'):
             stays = list(room.reservations.active().order_by('check_in'))
             self.assertTrue(all(b.check_in >= a.check_out for a, b in zip(stays, stays[1:])), room.number)
         n = Reservation.objects.count()
         call_command('seed_demo', stdout=StringIO())
-        self.assertEqual((Hotel.objects.count(), Reservation.objects.count()), (7, n))
+        self.assertEqual((Hotel.objects.count(), Reservation.objects.count()), (8, n))

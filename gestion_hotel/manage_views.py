@@ -17,13 +17,14 @@ from account.models import ROLE_ADMIN
 from gestion_rooms.models import Reservation, Room
 
 from .catalog import ROOM_TITLES_PLURAL
+from .forecast import forecast
 from .hotel_forms import COUNTRIES, PLAN_PRESETS, SERVICE_PRESETS, PlanFormSet, ServiceFormSet
 from .manage_forms import AmenitiesForm, HotelSettingsForm, RoomTypeForm
 from .models import MAX_GALLERY_IMAGES, Hotel
 
 TABS = [('hotel_detail', 'Aperçu et photos', 'bi-grid'), ('hotel_info', 'Informations', 'bi-info-circle'),
         ('hotel_rooms', 'Chambres', 'bi-door-closed'), ('hotel_plans', 'Formules', 'bi-cup-hot'),
-        ('hotel_amenities', 'Équipements et options', 'bi-stars')]
+        ('hotel_amenities', 'Équipements et options', 'bi-stars'), ('hotel_verify', 'Vérification', 'bi-patch-check')]
 
 
 def managed_hotel(request, pk):
@@ -54,7 +55,7 @@ def hotel_detail(request, pk):
     ]
     return _render(request, hotel, 'hotel_detail', 'hotels/manage_overview.html',
                    types=hotel.room_types(), gallery=hotel.gallery.all(), max_images=MAX_GALLERY_IMAGES,
-                   todo=[c for c in checks if not c[0]],
+                   todo=[c for c in checks if not c[0]], forecast=forecast(hotel),
                    facts={'rooms': rooms, 'in_house': in_house,
                           'occupancy': round(100 * in_house / rooms) if rooms else 0,
                           'arrivals': res.filter(status=Reservation.CONFIRMED, check_in=today).count(),

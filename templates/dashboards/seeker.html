@@ -1,0 +1,32 @@
+{% extends 'base.html' %}{% block title %}Ma recherche d'emploi{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Bonjour {{ user.prenom }}</h1><p>{{ user.role_label }} à la recherche d'un poste dans les hôtels du groupe</p></div>
+  <a class="btn btn-primary" href="{% url 'job_board' %}"><i class="bi bi-briefcase"></i>Voir les offres</a></div>
+{% for p in proposals %}<a class="next-stay" href="{% url 'my_proposals' %}"><div class="next-ph">{% with c=p.hotel.cover_url %}{% if c %}<img src="{{ c }}" alt="">{% endif %}{% endwith %}</div>
+  <div class="next-body"><span class="ev-kicker">Proposition d'embauche · réponse avant le {{ p.expires_on|date:"j F" }}</span><h2 class="serif">{{ p.position }}</h2>
+  <p>{{ p.hotel.name }}, {{ p.hotel.city }} · {{ p.get_contract_type_display }} · {{ p.base_salary|tnd:0 }} brut / mois</p><span class="status ok">Voir et répondre</span></div></a>{% endfor %}
+<div class="row g-3">
+  <div class="col-lg-7"><div class="card card-clean h-100"><div class="card-body">
+    <div class="d-flex justify-content-between align-items-center mb-2"><h2 class="panel-title">Offres pour vous ({{ user.role_label|lower }})</h2><a class="small" href="{% url 'job_board' %}">Toutes les offres</a></div>
+    {% for o in matching %}<div class="task"><div class="who-line"><a href="{% url 'job_detail' o.pk %}">{{ o.title }}</a><div>{{ o.hotel.name }}, {{ o.hotel.city }} · {{ o.get_contract_type_display }}{% if o.salary_max %} · jusqu'à {{ o.salary_max|tnd:0 }}{% endif %}</div></div>
+      <a class="btn btn-sm btn-outline-primary" href="{% url 'job_detail' o.pk %}">Postuler</a></div>
+    {% empty %}<div class="empty"><i class="bi bi-briefcase"></i>Pas de nouvelle offre dans votre métier pour l'instant.</div>{% endfor %}
+  </div></div></div>
+  <div class="col-lg-5">
+    <div class="card card-clean mb-3"><div class="card-body">
+      <h2 class="panel-title mb-2">Mon profil</h2>
+      <p class="mb-2"><b class="fs-4 num">{{ profile.completeness }} %</b> <span class="small text-secondary">rempli</span></p>
+      <div class="bar mb-3"><i style="width:{{ profile.completeness }}%"></i></div>
+      <p class="small text-secondary">{% if not profile.cv %}Ajoutez votre CV : les recruteurs le consultent en premier. {% endif %}{% if not profile.open_to_work %}Votre profil est masqué aux recruteurs. {% endif %}</p>
+      <a class="btn btn-sm btn-outline-secondary" href="{% url 'my_profile' %}">Compléter mon profil</a>
+    </div></div>
+    <div class="card card-clean"><div class="card-body">
+      <div class="d-flex justify-content-between align-items-center mb-2"><h2 class="panel-title">Mes candidatures</h2><a class="small" href="{% url 'my_applications' %}">Toutes</a></div>
+      {% for a in apps %}<div class="task"><div class="who-line"><b>{{ a.offer.title }}</b><div>{{ a.offer.hotel.name }}</div></div><span class="status">{{ a.get_status_display }}</span></div>
+      {% empty %}<p class="small text-secondary mb-0">Aucune candidature envoyée.</p>{% endfor %}
+    </div></div>
+  </div>
+</div>
+{% if notes %}<div class="card mt-3"><div class="card-body"><h2 class="panel-title mb-1">Messages</h2>
+  {% for n in notes %}<div class="task"><div class="who-line"><span>{{ n.message }}</span><div>{{ n.created_at|date:"d/m H:i" }}</div></div></div>{% endfor %}</div></div>{% endif %}
+{% endblock %}

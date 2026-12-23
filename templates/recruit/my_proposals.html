@@ -1,0 +1,17 @@
+{% extends 'base.html' %}{% block title %}Propositions reçues{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Propositions reçues</h1><p>En acceptant, vous rejoignez l'hôtel avec ces conditions : votre espace de travail s'ouvre aussitôt.</p></div></div>
+{% for p in proposals %}<div class="card card-clean mb-3 offer-letter{% if p.status == 'pending' %} pending{% endif %}"><div class="card-body">
+  <div class="d-flex flex-wrap justify-content-between gap-2 align-items-start">
+    <div><span class="small text-secondary">{{ p.hotel.name }} · {{ p.hotel.city }}</span><h2 class="h4 mb-1">{{ p.position }}</h2>
+      <div class="small text-secondary">Reçue le {{ p.created_at|date:"j F Y" }}{% if p.status == 'pending' %} · réponse avant le <b>{{ p.expires_on|date:"j F" }}</b>{% endif %}</div></div>
+    <span class="status {% if p.status == 'accepted' %}ok{% elif p.status == 'pending' %}warn{% else %}bad{% endif %}">{{ p.get_status_display }}</span>
+  </div>
+  <dl class="facts mt-3"><dt>Métier</dt><dd>{{ p.role_label }}</dd><dt>Contrat</dt><dd>{{ p.get_contract_type_display }}{% if p.end_date %} jusqu'au {{ p.end_date|date:"d/m/Y" }}{% endif %}</dd>
+    <dt>Salaire brut</dt><dd class="num"><b>{{ p.base_salary|tnd }}</b> / mois</dd><dt>Horaire</dt><dd>{{ p.weekly_hours }} h / semaine</dd><dt>Prise de poste</dt><dd>{{ p.start_date|date:"j F Y" }}</dd></dl>
+  {% if p.message %}<p class="mt-3 mb-0 lead-text">« {{ p.message }} »</p>{% endif %}
+  {% if p.status == 'pending' %}<div class="d-flex gap-2 mt-3">
+    <form method="post" action="{% url 'proposal_answer' p.pk 'accept' %}">{% csrf_token %}<button class="btn btn-success"><i class="bi bi-check2"></i>Accepter le poste</button></form>
+    <form method="post" action="{% url 'proposal_answer' p.pk 'decline' %}">{% csrf_token %}<button class="btn btn-outline-danger">Décliner</button></form></div>{% endif %}
+</div></div>{% empty %}<div class="empty"><i class="bi bi-envelope-paper"></i>Aucune proposition pour l'instant. Un profil complet est plus souvent contacté : <a href="{% url 'my_profile' %}">compléter mon profil</a>.</div>{% endfor %}
+{% endblock %}

@@ -1,0 +1,25 @@
+{% extends 'base.html' %}{% block title %}{{ offer.title }}{% endblock %}
+{% block content %}
+<a class="back-link" href="{% url 'recruit_offers' %}"><i class="bi bi-arrow-left"></i>Offres</a>
+<div class="page-head">
+  <div><h1>{{ offer.title }}</h1><p>{{ offer.hotel.name }} · {{ offer.role_label }} · {{ offer.get_contract_type_display }} · {{ total }} candidature{{ total|pluralize }} · <span class="status {% if offer.status == 'open' %}ok{% endif %}">{{ offer.get_status_display }}</span></p></div>
+  <div class="d-flex gap-2"><a class="btn btn-outline-secondary" href="{% url 'job_detail' offer.pk %}" target="_blank" rel="noopener"><i class="bi bi-eye"></i>Voir l'annonce</a>
+    <a class="btn btn-outline-secondary" href="{% url 'recruit_offer_edit' offer.pk %}"><i class="bi bi-pencil"></i>Modifier</a></div>
+</div>
+<div class="pipeline">
+{% for col in columns %}<section class="pipe-col">
+  <h2>{{ col.label }} <span>{{ col.apps|length }}</span></h2>
+  {% for a in col.apps %}{% with p=a.candidate.staff_profile %}<article class="pipe-card">
+    <a class="person" href="{% url 'recruit_candidate' a.candidate_id %}"><span class="avatar role-{{ a.candidate.role }}">{{ a.candidate|initials }}</span><span><b>{{ a.candidate.full_name }}</b><small>{% if p.years_experience %}{{ p.years_experience }} ans d'exp.{% endif %}{% if p.city %} · {{ p.city }}{% endif %}</small></span></a>
+    {% if a.cover_letter %}<p class="small text-secondary mt-2 mb-0">« {{ a.cover_letter|truncatechars:110 }} »</p>{% endif %}
+    {% if a.status == 'interview' and a.interview_at %}<p class="small mt-2 mb-0"><i class="bi bi-calendar-event"></i> {{ a.interview_at|date:"D j M H\hi" }}</p>{% endif %}
+    <div class="pipe-actions">
+      {% if a.status == 'applied' %}<form method="post" action="{% url 'recruit_application_move' a.pk %}">{% csrf_token %}<input type="hidden" name="status" value="shortlisted"><button class="btn btn-sm btn-outline-primary">Présélectionner</button></form>{% endif %}
+      {% if a.status == 'shortlisted' %}<form method="post" action="{% url 'recruit_application_move' a.pk %}" class="d-flex gap-1">{% csrf_token %}<input type="hidden" name="status" value="interview"><input type="datetime-local" name="interview_at" class="form-control form-control-sm" required aria-label="Date de l'entretien"><button class="btn btn-sm btn-outline-primary">Entretien</button></form>{% endif %}
+      {% if a.status == 'shortlisted' or a.status == 'interview' %}<a class="btn btn-sm btn-success" href="{% url 'recruit_proposal_new' a.candidate_id %}?candidature={{ a.pk }}">Proposer le poste</a>{% endif %}
+      {% if a.status == 'applied' or a.status == 'shortlisted' or a.status == 'interview' %}<form method="post" action="{% url 'recruit_application_move' a.pk %}">{% csrf_token %}<input type="hidden" name="status" value="rejected"><button class="btn btn-sm btn-link text-danger">Ne pas retenir</button></form>{% endif %}
+    </div>
+  </article>{% endwith %}{% empty %}<p class="pipe-empty">—</p>{% endfor %}
+</section>{% endfor %}
+</div>
+{% endblock %}

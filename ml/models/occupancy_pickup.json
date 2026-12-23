@@ -1,0 +1,66 @@
+{
+ "model": "XGBoost",
+ "best_on_test": "Random Forest",
+ "features": [
+  "horizon",
+  "otb_rate",
+  "dow",
+  "month",
+  "weekofyear",
+  "doy_sin",
+  "doy_cos",
+  "is_weekend"
+ ],
+ "horizons_trained": [
+  1,
+  2,
+  3,
+  5,
+  7,
+  10,
+  14,
+  21,
+  30,
+  45,
+  60
+ ],
+ "target": "taux d'occupation final",
+ "trained_on": "Hotel booking demand (Antonio, Almeida & Nunes, 2019), 2 hôtels, 15/07/2015–31/08/2017",
+ "test_period": "01/03/2017–31/08/2017",
+ "test_scores": {
+  "Random Forest": {
+   "MAE_points": 2.75,
+   "MAPE_%_by_horizon": {
+    "1": 1.2,
+    "2": 1.6,
+    "3": 1.9,
+    "5": 2.1,
+    "7": 2.5,
+    "10": 3.0,
+    "14": 3.1,
+    "21": 3.6,
+    "30": 4.2,
+    "45": 4.7,
+    "60": 5.0
+   }
+  },
+  "XGBoost": {
+   "MAE_points": 2.85,
+   "MAPE_%_by_horizon": {
+    "1": 1.5,
+    "2": 1.9,
+    "3": 2.1,
+    "5": 2.3,
+    "7": 2.5,
+    "10": 3.0,
+    "14": 3.2,
+    "21": 3.7,
+    "30": 4.2,
+    "45": 4.7,
+    "60": 5.0
+   }
+  }
+ },
+ "created": "2026-12-23T18:19:06",
+ "size_kb": 501
+}

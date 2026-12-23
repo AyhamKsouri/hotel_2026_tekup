@@ -1,0 +1,13 @@
+{% extends 'base.html' %}{% block title %}Proposer un poste{% endblock %}
+{% block content %}
+<a class="back-link" href="{% url 'recruit_candidate' person.pk %}"><i class="bi bi-arrow-left"></i>{{ person.full_name }}</a>
+<div class="page-head"><div><h1>Proposer un poste à {{ person.full_name }}</h1><p>{{ person.role_label }}{% if app %} · candidature à « {{ app.offer.title }} »{% endif %}. S'il accepte, il rejoint l'hôtel avec ce contrat.</p></div></div>
+<form method="post" class="card card-clean" novalidate><div class="card-body">{% csrf_token %}
+  {% for e in form.non_field_errors %}<div class="alert alert-danger">{{ e }}</div>{% endfor %}
+  <div class="row g-3">{% for f in form %}
+    <div class="{% if f.name == 'message' or f.name == 'position' %}col-12{% elif f.name == 'hotel' %}col-md-6{% else %}col-md-3{% endif %}">
+      <label class="form-label fw-semibold" for="{{ f.id_for_label }}">{{ f.label|capfirst }}</label>{{ f }}
+      {% if f.help_text %}<div class="form-text">{{ f.help_text }}</div>{% endif %}{% for e in f.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>{% endfor %}</div>
+  <div class="mt-3"><button class="btn btn-primary"><i class="bi bi-send"></i>Envoyer la proposition</button></div>
+</div></form>
+{% endblock %}

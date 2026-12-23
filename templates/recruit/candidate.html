@@ -1,0 +1,37 @@
+{% extends 'base.html' %}{% block title %}{{ person.full_name }}{% endblock %}
+{% block content %}
+<a class="back-link" href="{% url 'recruit_talent' %}"><i class="bi bi-arrow-left"></i>Candidats</a>
+<div class="page-head">
+  <div class="person lg">{% if profile.photo %}<img class="avatar-img lg" src="{{ profile.photo.url }}" alt="">{% else %}<span class="avatar role-{{ person.role }}">{{ person|initials }}</span>{% endif %}<span><h1>{{ person.full_name }}</h1><small>{{ person.role_label }}{% if profile.headline %} · {{ profile.headline }}{% endif %}</small></span></div>
+  <div class="d-flex flex-wrap gap-2">
+    {% if profile.cv %}<a class="btn btn-outline-secondary" href="{% url 'cv_download' person.pk %}" target="_blank" rel="noopener"><i class="bi bi-file-earmark-pdf"></i>Ouvrir le CV</a>{% endif %}
+    {% if not person.hotel %}<a class="btn btn-primary" href="{% url 'recruit_proposal_new' person.pk %}"><i class="bi bi-envelope-paper"></i>Proposer un poste</a>{% else %}<span class="status info">Employé chez {{ person.hotel.name }}</span>{% endif %}
+  </div>
+</div>
+<div class="row g-3">
+  <div class="col-lg-5"><div class="card card-clean mb-3"><div class="card-body">
+    <h2 class="panel-title mb-3">En bref</h2>
+    <dl class="facts"><dt>Ville</dt><dd>{{ profile.city|default:"—" }}{% if profile.mobile %} · prêt à déménager{% endif %}</dd>
+      <dt>Expérience</dt><dd>{{ profile.years_experience }} an{{ profile.years_experience|pluralize }}</dd>
+      <dt>Disponible</dt><dd>{% if profile.available_from %}à partir du {{ profile.available_from|date:"j F Y" }}{% else %}tout de suite{% endif %}</dd>
+      {% if profile.desired_salary %}<dt>Salaire souhaité</dt><dd class="num">{{ profile.desired_salary|tnd:0 }} brut</dd>{% endif %}
+      {% if profile.languages %}<dt>Langues</dt><dd>{{ profile.languages }}</dd>{% endif %}
+      <dt>Contact</dt><dd>{{ person.email }}<br>{{ person.telephone }}</dd></dl>
+    {% if profile.skill_list %}<div class="chips mt-3">{% for s in profile.skill_list %}<span class="chip">{{ s }}</span>{% endfor %}</div>{% endif %}
+  </div></div>
+  {% if apps or proposals %}<div class="card card-clean"><div class="card-body">
+    <h2 class="panel-title mb-2">Avec vos hôtels</h2>
+    {% for a in apps %}<div class="task"><div class="who-line"><a href="{% url 'recruit_offer' a.offer_id %}">{{ a.offer.title }}</a><div>candidature du {{ a.created_at|date:"d/m/Y" }}</div></div><span class="status">{{ a.get_status_display }}</span></div>{% endfor %}
+    {% for p in proposals %}<div class="task"><div class="who-line"><b>Proposition : {{ p.position }}</b><div>{{ p.base_salary|tnd:0 }} · envoyée le {{ p.created_at|date:"d/m/Y" }}</div></div><span class="status">{{ p.get_status_display }}</span></div>{% endfor %}
+  </div></div>{% endif %}</div>
+  <div class="col-lg-7"><div class="card card-clean mb-3"><div class="card-body">
+    <h2 class="panel-title mb-2">Présentation</h2><p class="lead-text mb-0">{{ profile.about|default:"Pas encore de présentation."|linebreaksbr }}</p>
+  </div></div>
+  <div class="card card-clean"><div class="card-body">
+    <h2 class="panel-title mb-2">Parcours</h2>
+    {% for h in history %}<div class="task"><div class="who-line"><b>{{ h.position }} · {{ h.hotel.name }}</b><div>{{ h.start|date:"m/Y" }} → {% if h.end %}{{ h.end|date:"m/Y" }}{% else %}aujourd'hui{% endif %} · dans le groupe</div></div></div>{% endfor %}
+    {% for e in profile.experiences.all %}<div class="task"><div class="who-line"><b>{{ e.title }} · {{ e.employer }}</b><div>{{ e.start|date:"m/Y" }} → {% if e.end %}{{ e.end|date:"m/Y" }}{% else %}aujourd'hui{% endif %}{% if e.city %} · {{ e.city }}{% endif %}{% if e.description %} · {{ e.description }}{% endif %}</div></div></div>
+    {% empty %}{% if not history %}<p class="small text-secondary mb-0">Aucune expérience renseignée.</p>{% endif %}{% endfor %}
+  </div></div></div>
+</div>
+{% endblock %}

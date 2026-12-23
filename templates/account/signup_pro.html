@@ -1,0 +1,22 @@
+{% extends 'account/_auth.html' %}
+{% block title %}Compte professionnel · {{ HOTEL_NAME }}{% endblock %}
+{% block auth %}
+<h1>Travailler dans nos hôtels</h1>
+<p class="intro">Réceptionniste, cuisinier, agent de ménage ou RH : créez votre profil, postulez aux offres des hôtels du groupe et recevez des propositions d'embauche.</p>
+<form method="post" novalidate>{% csrf_token %}
+  {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors.0 }}</div>{% endif %}
+  <fieldset class="mb-3"><legend class="form-label">{{ form.profession.label }}</legend>
+    <div class="check-grid">{% for c in form.profession %}<label class="check-pill">{{ c.tag }}<span>{{ c.choice_label }}</span></label>{% endfor %}</div>
+    {% for e in form.profession.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}</fieldset>
+  <div class="row g-3">
+    {% for f in form %}{% if f.name != 'profession' %}
+    <div class="{% if f.name == 'prenom' or f.name == 'nom' or f.name == 'cin' or f.name == 'telephone' %}col-sm-6{% else %}col-12{% endif %}">
+      <label class="form-label" for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f }}
+      {% for e in f.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+    </div>{% endif %}{% endfor %}
+  </div>
+  <p class="form-text mt-3 mb-0">Votre compte donne accès aux offres d'emploi. L'espace de travail d'un hôtel s'ouvre quand cet hôtel vous embauche.</p>
+  <button class="btn btn-primary btn-lg w-100 mt-3">Créer mon compte professionnel</button>
+</form>
+<div class="alt">Déjà un compte ? <a href="{% url 'login' %}">Se connecter</a> · <a href="{% url 'job_board' %}">Voir les offres d'emploi</a></div>
+{% endblock %}

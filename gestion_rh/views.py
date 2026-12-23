@@ -189,6 +189,17 @@ def employee_detail(request, pk):
 
 @hr_required
 @require_POST
+def employee_release(request, pk):
+    """Fin de contrat : l'employé quitte l'hôtel et redevient demandeur d'emploi. Sa paie est conservée."""
+    from .recruitment import release
+    user = _employee(request, pk)
+    release(user, (request.POST.get('reason') or '').strip())
+    messages.success(request, f'{user.full_name} a quitté l\'équipe ; son profil est de nouveau visible des recruteurs.')
+    return redirect('rh_team')
+
+
+@hr_required
+@require_POST
 def employee_toggle(request, pk):
     """Départ d'un employé : son compte est désactivé (jamais supprimé, la paie est conservée)."""
     user = _employee(request, pk)
@@ -317,7 +328,8 @@ def payroll_pay_all(request):
 def payslip_print(request, pk):
     """Fiche de paie imprimable : pour le RH / l'admin concerné, ou pour l'employé lui-même."""
     slip = get_object_or_404(Payslip.objects.select_related('user', 'hotel', 'user__contract'), pk=pk)
-    if slip.user_id != request.user.pk and not employees(request.user).filter(pk=slip.user_id).exists():
+    # l'employé lui-même, ou le RH / propriétaire de l'hôtel qui a payé (même si l'employé est parti depuis)
+    if slip.user_id != request.user.pk and not request.user.hr_hotels().filter(pk=slip.hotel_id).exists():
         raise Http404
     return render(request, 'rh/payslip_print.html', {'slip': slip})
 
@@ -373,6 +385,8 @@ def leave_decide(request, pk, decision):
 @staff_required
 def my_space(request):
     user = request.user
+    if not user.hotel_id:                       # sans emploi : la recherche d'emploi tient lieu d'espace
+        return redirect('dashboard')
     contract = getattr(user, 'contract', None)
     form = MyLeaveForm(request.POST or None, instance=Leave(user=user))
     if request.method == 'POST' and form.is_valid():

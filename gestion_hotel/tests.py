@@ -80,9 +80,11 @@ class HotelWizardTests(TestCase):
         self.assertTrue(hotel.image_normal and hotel.image_vip)
 
         r = self.client.post(reverse('hotel_step', args=[hotel.pk, 3]), self.step3_data())
-        self.assertRedirects(r, reverse('hotel_detail', args=[hotel.pk]))
+        # l'hôtel d'un propriétaire part en vérification avant d'être visible
+        self.assertRedirects(r, reverse('hotel_verify', args=[hotel.pk]))
         hotel.refresh_from_db()
         self.assertTrue(hotel.is_complete)
+        self.assertEqual(hotel.status, Hotel.DRAFT)
         self.assertEqual(Room.objects.filter(hotel=hotel).count(), 8)
         self.assertEqual(Room.objects.filter(hotel=hotel, category='vip').count(), 2)
         self.assertEqual(Room.objects.get(hotel=hotel, number='V001').price_per_night, 300)
@@ -457,8 +459,10 @@ class ReceptionClaimsTests(TestCase):
         self.assertContains(r, 'Salma Trabelsi')
         self.assertContains(r, 'Sea Palace')
         self.assertNotContains(r, 'Mountain Lodge')
+        # un réceptionniste sans hôtel est un demandeur d'emploi : son tableau de bord est sa recherche
         r = self.as_(self.recep_none).get(reverse('dashboard'))
-        self.assertContains(r, 'Aucun hôtel assigné')
+        self.assertTemplateUsed(r, 'dashboards/seeker.html')
+        self.assertContains(r, "À la recherche d'un poste")
 
     def test_dashboard_counts_claims_of_own_hotel(self):
         self.book(self.hotel_a)          # 1 demande (2 chambres)

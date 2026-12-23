@@ -1,0 +1,11 @@
+<a class="job-card" href="{% url 'job_detail' o.pk %}">
+  {% with c=o.hotel.cover_url %}{% if c %}<img src="{{ c }}" alt="" loading="lazy">{% else %}<span class="ph-none sm"><i class="bi bi-building"></i></span>{% endif %}{% endwith %}
+  <div class="job-main">
+    <div class="d-flex justify-content-between gap-2 align-items-start"><h3>{{ o.title }}</h3>{% if o.pk in applied %}<span class="badge text-bg-success">Postulé</span>{% endif %}</div>
+    <div class="job-meta"><span><i class="bi bi-building"></i>{{ o.hotel.name }}</span><span><i class="bi bi-geo-alt"></i>{{ o.hotel.city }}</span></div>
+    <div class="chips mt-2"><span class="chip">{{ o.role_label }}</span><span class="chip">{{ o.get_contract_type_display }}</span>
+      {% if o.salary_min or o.salary_max %}<span class="chip">{% if o.salary_min %}{{ o.salary_min|tnd:0 }}{% endif %}{% if o.salary_min and o.salary_max %} – {% endif %}{% if o.salary_max %}{{ o.salary_max|tnd:0 }}{% endif %}</span>{% endif %}
+      {% if o.positions > 1 %}<span class="chip">{{ o.positions }} postes</span>{% endif %}</div>
+    {% if o.deadline %}<div class="small text-secondary mt-2">Candidatures jusqu'au {{ o.deadline|date:"j F" }}</div>{% endif %}
+  </div>
+</a>

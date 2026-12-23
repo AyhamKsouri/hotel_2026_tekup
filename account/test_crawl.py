@@ -100,6 +100,7 @@ def build_world():
         'cleaner': user('clean@service.com', '20000002', 'cleaner', hotel),
         'chef': user('chef@service.com', '20000003', 'chef', hotel),
         'rh': user('rh@service.com', '20000004', 'rh', hotel),
+        'seeker': user('seek@pro.tn', '50000004', 'receptionist'),
         'client': user('ali@booking.com', '30000001', 'client', prenom='Ali'),
     }
     guest = users['client']
@@ -132,6 +133,16 @@ def build_world():
     RoomType.objects.create(hotel=hotel, category='normal', capacity=2, features=['wifi'])
     Contract.objects.create(user=users['receptionist'], position='Réceptionniste', base_salary=1200)
     Leave.objects.create(user=users['cleaner'], start=today + timedelta(days=3), end=today + timedelta(days=5))
+    from gestion_rh.models import Application, JobOffer, JobProposal, StaffProfile
+    StaffProfile.objects.create(user=users['seeker'], headline='Réceptionniste', city='Tunis')
+    offer = JobOffer.objects.create(hotel=hotel, role='receptionist', title='Réceptionniste de nuit', description='x',
+                                    created_by=users['rh'])
+    Application.objects.create(offer=offer, candidate=users['seeker'])
+    JobProposal.objects.create(hotel=hotel, candidate=users['seeker'], role='receptionist', position='Réceptionniste',
+                               base_salary=1200, start_date=today + timedelta(days=10),
+                               expires_on=today + timedelta(days=5), sent_by=users['rh'])
+    Hotel.objects.create(owner=admin, name='En attente', phone='+21671123456', stars=3, country='T', city='T',
+                         address='x', completed_step=3, count_normal=1, price_normal=Decimal('90'), status='pending')
     return users
 
 
@@ -241,3 +252,6 @@ class CrawlEveryButtonTests(TestCase):
 
     def test_rh(self):
         self.check('rh')
+
+    def test_job_seeker(self):
+        self.check('seeker')

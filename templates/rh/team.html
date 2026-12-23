@@ -2,7 +2,8 @@
 {% block content %}
 <div class="page-head">
   <div><h1>Équipe</h1><p>{% if user.role == 'rh' %}Le personnel de {{ user.hotel.name }}{% else %}Le personnel de vos hôtels{% endif %}</p></div>
-  <a class="btn btn-primary" href="{% url 'rh_employee_add' %}"><i class="bi bi-person-plus"></i>Nouvel employé</a>
+  <div class="d-flex flex-wrap gap-2"><a class="btn btn-outline-secondary" href="{% url 'rh_employee_add' %}" title="Pour quelqu'un qui n'a pas encore de compte">Ajouter sans candidature</a>
+    <a class="btn btn-primary" href="{% url 'recruit_offers' %}"><i class="bi bi-person-plus"></i>Recruter</a></div>
 </div>
 <div class="metrics-row mb-3">
   <a class="metric link" href="?state=active"><span>Employés actifs</span><b>{{ counts.active }}</b></a>

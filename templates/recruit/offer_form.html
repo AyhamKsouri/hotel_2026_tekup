@@ -1,0 +1,13 @@
+{% extends 'base.html' %}{% block title %}{% if offer %}Modifier l'offre{% else %}Nouvelle offre{% endif %}{% endblock %}
+{% block content %}
+<a class="back-link" href="{% url 'recruit_offers' %}"><i class="bi bi-arrow-left"></i>Offres</a>
+<div class="page-head"><div><h1>{% if offer %}Modifier l'offre{% else %}Nouvelle offre d'emploi{% endif %}</h1><p>Publiée, elle est visible de tous les professionnels sans emploi du métier choisi.</p></div></div>
+<form method="post" class="card card-clean" novalidate><div class="card-body">{% csrf_token %}
+  {% for e in form.non_field_errors %}<div class="alert alert-danger">{{ e }}</div>{% endfor %}
+  <div class="row g-3">{% for f in form %}
+    <div class="{% if f.name == 'title' or f.name == 'description' or f.name == 'requirements' %}col-12{% elif f.name == 'hotel' %}col-md-6{% else %}col-md-3{% endif %}">
+      <label class="form-label fw-semibold" for="{{ f.id_for_label }}">{{ f.label|capfirst }}</label>{{ f }}
+      {% for e in f.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>{% endfor %}</div>
+  <div class="mt-3"><button class="btn btn-primary"><i class="bi bi-check2"></i>Enregistrer</button></div>
+</div></form>
+{% endblock %}

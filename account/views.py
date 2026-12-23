@@ -49,7 +49,7 @@ def home(request):
     from gestion_hotel.models import Event, Hotel
     from django.utils import timezone
 
-    hotels = list(Hotel.objects.filter(completed_step__gte=3)
+    hotels = list(Hotel.objects.public()
                   .prefetch_related('gallery', 'amenities', 'plans', 'type_details')
                   .annotate(n_events=Count('events', filter=Q_(events__start__gte=timezone.now()), distinct=True)))
     for h in hotels:
@@ -58,7 +58,7 @@ def home(request):
     hotels.sort(key=lambda h: (not h.cover, -h.n_events, -h.stars, h.name))
     # l'hôtel mis en avant : le premier qui a une photo (sinon le premier tout court)
     featured = next((h for h in hotels if h.cover), hotels[0] if hotels else None)
-    events = (Event.objects.filter(start__gte=timezone.now(), hotel__completed_step__gte=3)
+    events = (Event.objects.filter(start__gte=timezone.now(), hotel__in=Hotel.objects.public())
               .select_related('hotel').order_by('start')[:3])
     return render(request, 'home.html', {
         'hotels': hotels[:6], 'n_hotels': len(hotels), 'events': events, 'featured': featured,
@@ -86,8 +86,8 @@ def _safe_next(request):
 
 def _auth_photo():
     """Une vraie photo d'hôtel du groupe pour illustrer les pages de connexion."""
-    from gestion_hotel.models import HotelImage
-    img = HotelImage.objects.filter(hotel__completed_step__gte=3).order_by('pk').first()
+    from gestion_hotel.models import Hotel, HotelImage
+    img = HotelImage.objects.filter(hotel__in=Hotel.objects.public()).order_by('pk').first()
     return img.image.url if img else ''
 
 
@@ -127,6 +127,34 @@ def signup_view(request):
         return redirect(_safe_next(request) or 'client_hotels')
     return render(request, 'account/signup.html', {'form': _bootstrapify(form), 'next': _safe_next(request),
                                                    'auth_photo': _auth_photo()})
+
+
+def _signup(request, form_class, template, welcome, after):
+    if request.user.is_authenticated:
+        return redirect('dashboard')
+    form = form_class(request.POST or None)
+    if request.method == 'POST' and form.is_valid():
+        user = form.save()
+        login(request, user, backend='account.backends.EmailOrCinBackend')
+        messages.success(request, welcome.format(p=user.prenom))
+        return redirect(after)
+    return render(request, template, {'form': _bootstrapify(form), 'auth_photo': _auth_photo()})
+
+
+def signup_pro(request):
+    """Professionnel de l'hôtellerie : compte sans hôtel, qui ne voit que les offres d'emploi
+    jusqu'à son embauche."""
+    from .forms import StaffSignupForm
+    return _signup(request, StaffSignupForm, 'account/signup_pro.html',
+                   'Compte créé. Complétez votre profil pour être vu des recruteurs, {p}.', 'my_profile')
+
+
+def signup_owner(request):
+    """Propriétaire : il crée son hôtel, qui reste invisible jusqu'à sa validation."""
+    from .forms import OwnerSignupForm
+    return _signup(request, OwnerSignupForm, 'account/signup_owner.html',
+                   'Compte créé. Présentez maintenant votre hôtel, {p} : il sera vérifié avant d\'être en ligne.',
+                   'hotel_new')
 
 
 def espace(request, slug):
@@ -252,7 +280,11 @@ def dashboard(request):
     user, today = request.user, timezone.localdate()
     role = user.role
     stats, ctx = [], {}
+    if user.is_hotel_staff and not user.hotel_id:      # sans emploi : seulement la recherche d'emploi
+        from gestion_rh.recruit_views import seeker_dashboard
+        return seeker_dashboard(request)
     if role == ROLE_ADMIN:
+        from gestion_hotel.forecast import forecast
         month_start = today.replace(day=1)
         rows = []
         for h in user.managed_hotels().filter(completed_step__gte=3).order_by('name'):
@@ -268,14 +300,17 @@ def dashboard(request):
                          'late': res.filter(status=Reservation.CONFIRMED, check_in__lt=today).count(),
                          'pending': len(services.pending_claims(h.pk)),
                          'revenue': revenue, 'staff': h.staff.filter(is_active=True).count(),
-                         'rh': h.staff.filter(role='rh', is_active=True).first()})
+                         'rh': h.staff.filter(role='rh', is_active=True).first(),
+                         'forecast7': (forecast(h, days=7) or {}).get('week_rate')})
         total_rooms = sum(r['rooms'] for r in rows)
         total_in = sum(r['in_house'] for r in rows)
         stats = [('Hôtels', len(rows)),
                  ('Taux d\'occupation', f"{round(100 * total_in / total_rooms) if total_rooms else 0} %"),
                  ('Demandes à traiter', sum(r['pending'] for r in rows)),
                  ('Encaissé ce mois', tnd(sum((r['revenue'] for r in rows), Decimal(0)), 0))]
-        ctx = {'hotel_rows': rows, 'drafts': user.managed_hotels().filter(completed_step__lt=3)}
+        ctx = {'hotel_rows': rows, 'drafts': user.managed_hotels().filter(completed_step__lt=3),
+               'unverified': user.managed_hotels().filter(completed_step__gte=3).exclude(status='approved'),
+               'to_review': Hotel.objects.filter(status='pending').count() if user.is_superuser else 0}
     elif role == ROLE_RECEPTIONIST:
         mine = Reservation.objects.filter(room__hotel_id=user.hotel_id).select_related('client', 'room')
         stats = [
@@ -344,7 +379,7 @@ def dashboard(request):
                'next_stay': nxt, 'next_cover': nxt.room.hotel.cover_url() if nxt and nxt.room.hotel_id else '',
                'next_days': (nxt.check_in - today).days if nxt else None,
                'past': mine.filter(status=Reservation.CHECKED_OUT).count(),
-               'hotels': Hotel.objects.filter(completed_step__gte=3).count()}
+               'hotels': Hotel.objects.public().count()}
     notes = list(user.notifications.filter(is_read=False)[:6])
     return render(request, f'dashboards/{DASHBOARD_ROLES.get(role, "client")}.html',
                   {'stats': stats, 'notes': notes, 'today': today, **ctx})

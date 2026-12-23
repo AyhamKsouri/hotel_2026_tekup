@@ -26,7 +26,7 @@ SORTS = [('', 'Recommandés'), ('price', 'Prix croissant'), ('price_desc', 'Prix
 
 
 def _published():
-    return (Hotel.objects.filter(completed_step__gte=3)
+    return (Hotel.objects.public()
             .prefetch_related('gallery', 'services', 'plans', 'amenities', 'type_details'))
 
 
@@ -62,7 +62,7 @@ def client_hotels(request):
         hotels.sort(key=lambda h: (not h.cover, -h.n_events, -h.stars))
     return render(request, 'hotels/client_list.html', {
         'hotels': hotels, 'city': city, 'q': q, 'wanted': wanted, 'stars': stars, 'sort': sort, 'sorts': SORTS,
-        'cities': Hotel.objects.filter(completed_step__gte=3).values_list('city', flat=True).distinct()
+        'cities': Hotel.objects.public().values_list('city', flat=True).distinct()
         .order_by('city'),
         'amenity_filters': [(k, catalog.AMENITIES[k][0], catalog.AMENITIES[k][2])
                             for k in ('pool', 'beach', 'spa', 'hammam', 'kids_club', 'gym', 'parking', 'wifi')],
@@ -81,7 +81,14 @@ def _types(hotel):
 
 
 def client_hotel_detail(request, pk):
-    hotel = get_object_or_404(_published(), pk=pk)
+    hotel = Hotel.objects.filter(pk=pk, completed_step__gte=3).first()
+    preview = False
+    if hotel is None or not hotel.is_public:
+        # le propriétaire (et le super-administrateur) voient l'aperçu d'un hôtel pas encore validé
+        u = request.user
+        if hotel is None or not (u.is_authenticated and (u.is_superuser or hotel.owner_id == u.pk)):
+            raise Http404
+        preview = True
     gallery = [g.image.url for g in hotel.gallery.all()]
     return render(request, 'hotels/client_detail.html', {
         'hotel': hotel, 'gallery': gallery, 'mosaic_n': min(len(gallery), 5), 'types': _types(hotel),
@@ -91,7 +98,7 @@ def client_hotel_detail(request, pk):
         'menu_today': hotel.menus.filter(date=timezone.localdate()).order_by('category', 'name'),
         'map_url': 'https://www.google.com/maps/search/?api=1&query='
                    + quote_plus(f'{hotel.name}, {hotel.address}, {hotel.city}, {hotel.country}'),
-        'price_from': hotel.min_price()})
+        'price_from': hotel.min_price(), 'preview': preview})
 
 
 def client_room_type(request, pk, category):

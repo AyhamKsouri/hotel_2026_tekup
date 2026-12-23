@@ -60,7 +60,7 @@ def event_delete(request, pk):
 
 def client_events(request):
     """Événements à venir de tout le groupe (page publique), filtrables par hôtel et par type."""
-    events = (Event.objects.filter(start__gte=timezone.now(), hotel__completed_step__gte=3)
+    events = (Event.objects.filter(start__gte=timezone.now(), hotel__in=Hotel.objects.public())
               .select_related('hotel').order_by('start'))
     hotel, cat = request.GET.get('hotel', ''), request.GET.get('type', '')
     if hotel.isdigit():
@@ -70,7 +70,7 @@ def client_events(request):
     events = list(events[:60])
     return render(request, 'hotels/client_events.html', {
         'featured': events[0] if events else None, 'events': events[1:], 'hotel': hotel, 'type': cat,
-        'hotels': Hotel.objects.filter(completed_step__gte=3, events__start__gte=timezone.now())
+        'hotels': Hotel.objects.public().filter(events__start__gte=timezone.now())
         .distinct().order_by('name'),
         'types': [(k, v[0]) for k, v in EVENT_CATEGORIES.items()]})
 
@@ -78,12 +78,12 @@ def client_events(request):
 def client_menu(request):
     """Menu du jour de chaque hôtel du groupe (page publique)."""
     from gestion_repas.models import Menu
-    menus = (Menu.objects.filter(date=timezone.localdate(), hotel__completed_step__gte=3)
+    menus = (Menu.objects.filter(date=timezone.localdate(), hotel__in=Hotel.objects.public())
              .select_related('hotel').order_by('hotel__name', 'category', 'name'))
     groups = {}
     for m in menus:
         groups.setdefault(m.hotel, []).append(m)
     return render(request, 'hotels/client_menu.html', {
         'groups': groups.items(), 'today': timezone.localdate(),
-        'hotels_without_menu': Hotel.objects.filter(completed_step__gte=3).exclude(
+        'hotels_without_menu': Hotel.objects.public().exclude(
             pk__in=[h.pk for h in groups]).order_by('name')})

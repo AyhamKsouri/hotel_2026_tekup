@@ -2,7 +2,17 @@
 from .models import ROLE_ADMIN, ROLE_CHEF, ROLE_CLEANER, ROLE_CLIENT, ROLE_HR, ROLE_RECEPTIONIST
 
 # (section, [(libellé, nom d'URL, icône Bootstrap Icons)])
-ME = ('Moi', [('Mon espace (congés, paie)', 'rh_my_space', 'bi-person-badge')])
+ME = ('Moi', [('Mon espace (congés, paie)', 'rh_my_space', 'bi-person-badge'),
+              ('Mon profil et CV', 'my_profile', 'bi-person-vcard')])
+# professionnel inscrit mais sans hôtel : uniquement sa recherche d'emploi
+SEEKER = [('Recherche d\'emploi', [('Tableau de bord', 'dashboard', 'bi-grid'),
+                                   ('Offres d\'emploi', 'job_board', 'bi-briefcase'),
+                                   ('Mes candidatures', 'my_applications', 'bi-send'),
+                                   ('Propositions reçues', 'my_proposals', 'bi-envelope-paper'),
+                                   ('Mon profil et CV', 'my_profile', 'bi-person-vcard')])]
+RECRUIT = ('Recrutement', [('Offres d\'emploi', 'recruit_offers', 'bi-briefcase'),
+                           ('Candidats', 'recruit_talent', 'bi-person-lines-fill'),
+                           ('Propositions envoyées', 'recruit_proposals', 'bi-envelope-paper')])
 NAV = {
     ROLE_CLIENT: [
         ('', [('Accueil', 'dashboard', 'bi-house'),
@@ -22,12 +32,16 @@ NAV = {
         ('Personnel', [('Équipe', 'rh_team', 'bi-people'),
                        ('Paie', 'rh_payroll', 'bi-wallet2'),
                        ('Congés', 'rh_leaves', 'bi-calendar2-week')]),
+        ('Recruter un RH', [('Offres de RH', 'recruit_offers', 'bi-briefcase'),
+                            ('Candidats RH', 'recruit_talent', 'bi-person-lines-fill'),
+                            ('Propositions envoyées', 'recruit_proposals', 'bi-envelope-paper')]),
     ],
     ROLE_HR: [
         ('Personnel', [('Vue d\'ensemble', 'dashboard', 'bi-grid'),
                        ('Équipe', 'rh_team', 'bi-people'),
                        ('Congés', 'rh_leaves', 'bi-calendar2-week'),
                        ('Paie', 'rh_payroll', 'bi-wallet2')]),
+        RECRUIT,
         ME,
     ],
     ROLE_RECEPTIONIST: [
@@ -59,18 +73,29 @@ NAV = {
         ME,
     ],
 }
-SUPERUSER_EXTRA = ('Groupe', [('Tous les comptes', 'user_list', 'bi-person-gear')])
+SUPERUSER_EXTRA = ('Groupe', [('Hôtels à vérifier', 'review_queue', 'bi-patch-check'),
+                              ('Tous les comptes', 'user_list', 'bi-person-gear')])
 
 
 def navigation(request):
     user = getattr(request, 'user', None)
     if not user or not user.is_authenticated:
         return {'app_shell': 'shells/client.html'}
-    sections = list(NAV.get(user.role, []))
+    if user.is_hotel_staff and not user.hotel_id:
+        sections = SEEKER
+    else:
+        sections = list(NAV.get(user.role, []))
     if user.is_superuser:
         sections.append(SUPERUSER_EXTRA)
+    counts = {}
+    if user.is_superuser:
+        from gestion_hotel.models import Hotel
+        counts['review_queue'] = Hotel.objects.filter(status='pending').count()
+    if user.is_hotel_staff and not user.hotel_id:
+        from gestion_rh.models import JobProposal
+        counts['my_proposals'] = JobProposal.objects.filter(candidate=user, status='pending').count()
     return {
-        'nav_sections': sections,
+        'nav_sections': sections, 'nav_counts': counts,
         'nav_items': [(label, name) for _, items in sections for label, name, _icon in items],
         'unread_notifications': user.notifications.filter(is_read=False).count(),
         # les clients gardent la mise en page du site ; le personnel a son back-office
@@ -81,4 +106,4 @@ def navigation(request):
 def site(request):
     from django.conf import settings
     # change à chaque refonte : force les navigateurs à recharger site.css, site.js et le logo
-    return {'HOTEL_NAME': settings.HOTEL_NAME, 'ASSET_VERSION': '2026-12-23b'}
+    return {'HOTEL_NAME': settings.HOTEL_NAME, 'ASSET_VERSION': '2026-12-23f'}

@@ -1,6 +1,7 @@
 {% extends 'base.html' %}{% block title %}{{ hotel.name }}{% endblock %}
 {% block content %}
 <a class="back-link" href="{% url 'client_hotels' %}"><i class="bi bi-arrow-left"></i>Tous les hôtels</a>
+{% if preview %}<div class="alert alert-warning">Aperçu : cet hôtel n'est pas encore visible des clients ({{ hotel.get_status_display|lower }}).</div>{% endif %}
 <header class="hd-head">
   <div>
     <span class="stars" aria-label="{{ hotel.stars }} étoiles">{{ hotel.stars|stars }}</span>

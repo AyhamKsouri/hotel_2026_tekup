@@ -5,7 +5,12 @@
   <div class="person lg"><span class="avatar role-{{ emp.role }}">{{ emp|initials }}</span><span><h1>{{ emp.full_name }}</h1><small>{{ emp.role_label }} · {{ emp.hotel.name }}{% if not emp.is_active %} · <b class="text-danger">compte désactivé</b>{% endif %}</small></span></div>
   <div class="d-flex flex-wrap gap-2">
     <a class="btn btn-outline-secondary" href="{% url 'rh_employee_edit' emp.pk %}"><i class="bi bi-pencil"></i>Modifier</a>
-    <form method="post" action="{% url 'rh_employee_toggle' emp.pk %}">{% csrf_token %}<button class="btn {% if emp.is_active %}btn-outline-danger{% else %}btn-outline-success{% endif %}">{% if emp.is_active %}<i class="bi bi-person-dash"></i>Départ : désactiver le compte{% else %}<i class="bi bi-person-check"></i>Réactiver{% endif %}</button></form>
+    <details class="release"><summary class="btn btn-outline-danger"><i class="bi bi-box-arrow-right"></i>Fin de contrat</summary>
+      <form method="post" action="{% url 'rh_employee_release' emp.pk %}" class="release-box">{% csrf_token %}
+        <label class="form-label small" for="reason">Motif (facultatif)</label><input class="form-control form-control-sm" id="reason" name="reason" maxlength="200" placeholder="Fin de CDD, démission…">
+        <p class="small text-secondary mt-2 mb-2">{{ emp.prenom }} quitte l'hôtel et redevient demandeur d'emploi. Ses fiches de paie sont conservées.</p>
+        <button class="btn btn-sm btn-danger">Confirmer la fin de contrat</button></form></details>
+    <form method="post" action="{% url 'rh_employee_toggle' emp.pk %}">{% csrf_token %}<button class="btn btn-link btn-sm text-secondary" title="Bloque la connexion (en cas de problème)">{% if emp.is_active %}Bloquer le compte{% else %}Débloquer le compte{% endif %}</button></form>
   </div>
 </div>
 {% if on_leave %}<div class="alert alert-info">En {{ on_leave.get_kind_display|lower }} jusqu'au {{ on_leave.end|date:"l j F" }}.</div>{% endif %}

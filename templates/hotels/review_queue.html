@@ -1,0 +1,15 @@
+{% extends 'base.html' %}{% block title %}Hôtels à vérifier{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Vérification des hôtels</h1><p>Un hôtel n'est en ligne qu'après votre validation : vérifiez qu'il existe vraiment (adresse, position, photos, justificatifs).</p></div></div>
+<nav class="tabs">{% for key, label, n in tabs %}<a class="tab{% if key == status %} on{% endif %}{% if key == 'pending' and n %} alert-tab{% endif %}" href="?statut={{ key }}">{{ label }}<span class="tab-n">{{ n }}</span></a>{% endfor %}</nav>
+{% if page.object_list %}<div class="review-list">
+{% for h in page.object_list %}<a class="review-row" href="{% url 'review_detail' h.pk %}">
+  {% with c=h.cover_url %}{% if c %}<img src="{{ c }}" alt="" loading="lazy">{% else %}<span class="ph-none sm"><i class="bi bi-building"></i></span>{% endif %}{% endwith %}
+  <div class="who-line"><b>{{ h.name }}</b> <span class="stars">{{ h.stars|stars }}</span>
+    <div>{{ h.city }}, {{ h.country }} · {{ h.owner.full_name }} ({{ h.owner.email }}){% if h.submitted_at %} · envoyé le {{ h.submitted_at|date:"d/m/Y H:i" }}{% endif %}</div>
+    <div class="small text-secondary">{{ h.gallery.count }} photo{{ h.gallery.count|pluralize }} · {{ h.documents.count }} justificatif{{ h.documents.count|pluralize }}{% if h.latitude %} · position fournie{% endif %}</div></div>
+  <span class="btn btn-sm btn-outline-secondary">Examiner</span>
+</a>{% endfor %}</div>
+{% else %}<div class="empty"><i class="bi bi-patch-check"></i>Rien dans cette liste.</div>{% endif %}
+{% include 'includes/pager.html' %}
+{% endblock %}

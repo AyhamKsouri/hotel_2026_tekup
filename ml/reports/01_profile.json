@@ -1,0 +1,95 @@
+{
+  "rows": 119390,
+  "columns": 34,
+  "hotels": {
+    "City Hotel": 79330,
+    "Resort Hotel": 40060
+  },
+  "arrival_range": [
+    "2015-07-01",
+    "2017-08-31"
+  ],
+  "cancel_rate": 0.3704,
+  "cancel_rate_by_hotel": {
+    "City Hotel": 0.4173,
+    "Resort Hotel": 0.2776
+  },
+  "missing": {
+    "children": 4,
+    "country": 488,
+    "agent": 16340,
+    "company": 112593
+  },
+  "missing_text_NULL": {
+    "agent": 0,
+    "company": 0
+  },
+  "zero_guests": 180,
+  "zero_nights": 715,
+  "adr": {
+    "count": 119390.0,
+    "mean": 101.83,
+    "std": 50.54,
+    "min": -6.38,
+    "25%": 69.29,
+    "50%": 94.58,
+    "75%": 126.0,
+    "max": 5400.0
+  },
+  "adr_negative": 1,
+  "adr_over_1000": 1,
+  "lead_time": {
+    "count": 119390.0,
+    "mean": 104.0,
+    "std": 106.9,
+    "min": 0.0,
+    "25%": 18.0,
+    "50%": 69.0,
+    "75%": 160.0,
+    "max": 737.0
+  },
+  "nights": {
+    "count": 119390.0,
+    "mean": 3.43,
+    "std": 2.56,
+    "min": 0.0,
+    "25%": 2.0,
+    "50%": 3.0,
+    "75%": 4.0,
+    "max": 69.0
+  },
+  "deposit_type": {
+    "No Deposit": 104641,
+    "Non Refund": 14587,
+    "Refundable": 162
+  },
+  "cancel_by_deposit": {
+    "No Deposit": 0.284,
+    "Non Refund": 0.994,
+    "Refundable": 0.222
+  },
+  "market_segment": {
+    "Online TA": 56477,
+    "Offline TA/TO": 24219,
+    "Groups": 19811,
+    "Direct": 12606,
+    "Corporate": 5295,
+    "Complementary": 743,
+    "Aviation": 237,
+    "Undefined": 2
+  },
+  "top_countries": {
+    "PRT": 48590,
+    "GBR": 12129,
+    "FRA": 10415,
+    "ESP": 8568,
+    "DEU": 7287,
+    "ITA": 3766,
+    "IRL": 3375,
+    "BEL": 2342
+  },
+  "cancel_rate_PRT_vs_other": [
+    0.566,
+    0.236
+  ]
+}

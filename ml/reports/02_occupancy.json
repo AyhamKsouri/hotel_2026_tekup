@@ -1,0 +1,23 @@
+{
+  "dropped_rows": 182,
+  "nights_rows": 403624,
+  "capacity_estimate": {
+    "City Hotel": 225,
+    "Resort Hotel": 184
+  },
+  "days_per_hotel": {
+    "City Hotel": 779,
+    "Resort Hotel": 779
+  },
+  "mean_occupancy_rate": {
+    "City Hotel": 0.764,
+    "Resort Hotel": 0.819
+  },
+  "mean_otb_share_of_final": {
+    "0": 1.0,
+    "7": 0.913,
+    "14": 0.871,
+    "30": 0.799,
+    "60": 0.668
+  }
+}

@@ -1,0 +1,14 @@
+{% extends 'base.html' %}{% block title %}Mes candidatures{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Mes candidatures</h1><p>Vous êtes prévenu à chaque étape : présélection, entretien, proposition.</p></div>
+  <a class="btn btn-primary" href="{% url 'job_board' %}"><i class="bi bi-briefcase"></i>Voir les offres</a></div>
+<div class="card card-clean"><div class="card-body">
+{% for a in apps %}<div class="task">
+  <div class="who-line"><a href="{% url 'job_detail' a.offer_id %}">{{ a.offer.title }}</a>
+    <div>{{ a.offer.hotel.name }}, {{ a.offer.hotel.city }} · envoyée le {{ a.created_at|date:"d/m/Y" }}{% if a.status == 'interview' and a.interview_at %} · <b>entretien le {{ a.interview_at|date:"l j F à H\hi" }}</b>{% endif %}</div></div>
+  <span class="status {% if a.status == 'hired' or a.status == 'shortlisted' or a.status == 'interview' or a.status == 'offer' %}ok{% elif a.status == 'rejected' %}bad{% elif a.status == 'applied' %}info{% endif %}">{{ a.get_status_display }}</span>
+  {% if a.is_open and a.status != 'offer' %}<form method="post" action="{% url 'application_withdraw' a.pk %}">{% csrf_token %}<button class="btn btn-sm btn-link">Retirer</button></form>{% endif %}
+  {% if a.status == 'offer' %}<a class="btn btn-sm btn-primary" href="{% url 'my_proposals' %}">Voir la proposition</a>{% endif %}
+</div>{% empty %}<div class="empty"><i class="bi bi-send"></i>Pas encore de candidature. <a href="{% url 'job_board' %}">Parcourir les offres</a></div>{% endfor %}
+</div></div>
+{% endblock %}

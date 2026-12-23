@@ -197,7 +197,8 @@ HOTELS = [
                     'tabarka-harbour', "Baptême de plongée encadré par un moniteur, matériel compris."),
                    ('Soirée poisson grillé', 'gastronomie', 11, (20, 0), 'Restaurant', 60, 55, 'dish-fish',
                     "La pêche du jour grillée au feu de bois, salade méchouia et dessert.")],
-        'staff': {'rh': 1, 'receptionist': 2, 'chef': 1, 'cleaner': 2}, 'occupancy': 0.45,
+        # pas encore de RH : la propriétaire en recrute un (démo du recrutement)
+        'staff': {'receptionist': 2, 'chef': 1, 'cleaner': 2}, 'occupancy': 0.45,
     },
     {
         'slug': 'monastir', 'owner': 'leila', 'name': 'Monastir Marina Suites', 'stars': 4,
@@ -295,3 +296,52 @@ STOCK = [('Tomates', 'legumes', 'kg', 40, 15), ('Poivrons', 'legumes', 'kg', 8, 
          ('Huile d\'olive', 'epicerie', 'l', 9, 12), ('Harissa', 'epicerie', 'kg', 4, 2),
          ('Pois chiches', 'epicerie', 'kg', 14, 5), ('Eau minérale', 'boissons', 'l', 220, 100),
          ('Pain tabouna', 'pain', 'piece', 40, 60)]
+
+
+# ---------------------------------------------------------------- recrutement (démo)
+# demandeurs d'emploi fixes : (e-mail, métier, prénom, nom, titre, ville, années, langues, compétences)
+SEEKERS = [
+    ('chef.libre@pro.tn', 'chef', 'Yassine', 'Mabrouk', 'Chef de partie, cuisine tunisienne et méditerranéenne',
+     'Nabeul', 7, 'arabe, français, italien', 'couscous, poissons, pâtisserie orientale, HACCP'),
+    ('reception.libre@pro.tn', 'receptionist', 'Ines', 'Kefi', 'Réceptionniste trilingue, hôtels 4 et 5 étoiles',
+     'Hammamet', 4, 'arabe, français, anglais, allemand', 'Opera PMS, accueil VIP, check-in rapide'),
+    ('menage.libre@pro.tn', 'cleaner', 'Mounira', 'Selmi', 'Femme de chambre, 6 saisons en resort', 'Sousse', 6,
+     'arabe, français', 'chambres VIP, blanchisserie, contrôle qualité'),
+    ('rh.libre@pro.tn', 'rh', 'Hichem', 'Bouslama', 'Responsable RH, paie et recrutement en hôtellerie', 'Tunis', 9,
+     'arabe, français, anglais', 'paie, CNSS, droit du travail, recrutement saisonnier'),
+]
+SEEKER_TITLES = {
+    'receptionist': ['Réceptionniste de nuit', 'Agent de réception', 'Concierge', 'Réceptionniste débutante'],
+    'chef': ['Commis de cuisine', 'Cuisinier polyvalent', 'Pâtissier', 'Second de cuisine'],
+    'cleaner': ['Valet de chambre', 'Femme de chambre', 'Gouvernante adjointe', 'Agent de lingerie'],
+    'rh': ['Assistante RH', 'Chargé de recrutement'],
+}
+CITIES = ['Tunis', 'Sousse', 'Hammamet', 'Nabeul', 'Monastir', 'Djerba', 'Sfax', 'Bizerte', 'Kairouan', 'Tozeur']
+# offres : (hôtel, qui publie, métier, intitulé, contrat, salaire min, max, postes, jours avant prise de poste,
+#           description, profil)
+OFFERS = [
+    ('Royal Hammamet Resort', 'rh', 'receptionist', 'Réceptionniste de nuit', 'cdi', 1200, 1400, 2, 21,
+     "Accueil des arrivées tardives, check-in et check-out, audit de nuit et clôture de caisse. 6 nuits sur 7 "
+     "en rotation, logement possible.", "Expérience en réception, anglais courant, une troisième langue appréciée."),
+    ('Royal Hammamet Resort', 'rh', 'cleaner', 'Valet ou femme de chambre (saison d\'été)', 'saison', 850, 950, 3, 30,
+     "Entretien des chambres et des suites, réassort, signalement des pannes. Contrat d'avril à octobre, "
+     "nourri et logé.", "Rigueur, discrétion, une première saison en hôtel est un plus."),
+    ('Djerba Lagoon Club', 'rh', 'chef', 'Chef de partie (chaud)', 'cdi', 1500, 1800, 1, 15,
+     "Responsable du poste chaud au restaurant buffet (600 couverts), encadrement de deux commis.",
+     "3 ans d'expérience minimum, connaissance des normes HACCP."),
+    ('Monastir Marina Suites', 'rh', 'chef', 'Commis de cuisine', 'cdd', 950, 1050, 1, 10,
+     "Préparations froides, mise en place, plonge en appoint. CDD de 6 mois renouvelable.",
+     "Débutant accepté, motivation et ponctualité."),
+    ('Tabarka Corail & Pins', 'owner', 'rh', 'Responsable des ressources humaines', 'cdi', 1900, 2300, 1, 20,
+     "Création du service RH de l'hôtel : recrutement de l'équipe, contrats, paie, congés, relations avec la CNSS.",
+     "5 ans d'expérience en RH, idéalement en hôtellerie ; maîtrise de la paie tunisienne."),
+]
+PENDING_HOTEL = {
+    'owner': ('proprio@service.com', 'Sami', 'Ben Youssef'),
+    'name': 'Hôtel Les Jasmins', 'stars': 3, 'city': 'Nabeul', 'country': 'Tunisie',
+    'address': 'Avenue Habib Bourguiba, Nabeul', 'phone': '+21672285500', 'lat': '36.452300', 'lon': '10.735800',
+    'description': ("Un hôtel familial de 26 chambres à cinq minutes de la plage de Nabeul et du marché de la poterie. "
+                    "Piscine, jardin d'orangers, petit-déjeuner maison avec les confitures de la propriétaire."),
+    'gallery': ['royal-promenade', 'sbs-sea-house', 'tozeur-pool'],
+    'rooms': {'normal': (20, 130, 'room-standard', 2), 'family': (6, 190, 'room-family', 4)},
+}

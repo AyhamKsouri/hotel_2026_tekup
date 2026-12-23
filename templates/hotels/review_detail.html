@@ -1,0 +1,41 @@
+{% extends 'base.html' %}{% block title %}Vérifier {{ hotel.name }}{% endblock %}
+{% block content %}
+<a class="back-link" href="{% url 'review_queue' %}"><i class="bi bi-arrow-left"></i>Hôtels à vérifier</a>
+<div class="page-head"><div><h1>{{ hotel.name }} <span class="stars">{{ hotel.stars|stars }}</span></h1><p>{{ hotel.address }}, {{ hotel.city }}, {{ hotel.country }} · {{ hotel.phone }} · <span class="status {% if hotel.status == 'approved' %}ok{% elif hotel.status == 'pending' %}warn{% else %}bad{% endif %}">{{ hotel.get_status_display }}</span></p></div>
+  <a class="btn btn-outline-secondary" href="{% url 'client_hotel_detail' hotel.pk %}" target="_blank" rel="noopener"><i class="bi bi-eye"></i>Aperçu client</a></div>
+{% if duplicate %}<div class="alert alert-warning">Un autre hôtel porte déjà ce nom dans cette ville : vérifiez qu'il ne s'agit pas d'un doublon.</div>{% endif %}
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card card-clean mb-3"><div class="card-body"><h2 class="panel-title mb-2">Photos ({{ gallery|length }})</h2>
+      <div class="gal-strip">{% for g in gallery %}<a href="{{ g.image.url }}" target="_blank" rel="noopener"><img src="{{ g.image.url }}" alt=""></a>{% empty %}<p class="small text-secondary mb-0">Aucune photo.</p>{% endfor %}</div></div></div>
+    <div class="card card-clean mb-3"><div class="card-body"><h2 class="panel-title mb-2">Description et chambres</h2>
+      <p class="lead-text">{{ hotel.description|default:"—"|linebreaksbr }}</p>
+      <div class="chips">{% for key, label, count, price, cap in types %}<span class="chip">{{ count }} × {{ label }} · {{ price|tnd:0 }}</span>{% endfor %}</div></div></div>
+    <div class="card card-clean"><div class="card-body"><h2 class="panel-title mb-2">Position</h2>
+      {% if hotel.map_embed_url %}<iframe class="map-frame" src="{{ hotel.map_embed_url }}" title="Position de l'hôtel" loading="lazy"></iframe>
+      <p class="small mt-2 mb-0">{{ hotel.latitude }}, {{ hotel.longitude }} · <a href="{{ hotel.map_url }}" target="_blank" rel="noopener">Ouvrir dans OpenStreetMap</a></p>
+      {% else %}<p class="small text-secondary mb-0">Pas de position fournie.</p>{% endif %}</div></div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card card-clean mb-3"><div class="card-body"><h2 class="panel-title mb-2">Justificatifs</h2>
+      {% for d in documents %}<div class="task"><i class="bi bi-file-earmark-lock fs-5 text-secondary"></i><div class="who-line"><a href="{% url 'hotel_doc' d.pk %}" target="_blank" rel="noopener">{{ d.get_kind_display }}</a><div>{{ d.original_name }} · {{ d.uploaded_at|date:"d/m/Y" }}</div></div></div>
+      {% empty %}<p class="small text-secondary mb-0">Aucun document.</p>{% endfor %}</div></div>
+    <div class="card card-clean mb-3"><div class="card-body"><h2 class="panel-title mb-2">Propriétaire</h2>
+      <dl class="facts"><dt>Nom</dt><dd>{{ hotel.owner.full_name }}</dd><dt>CIN</dt><dd class="mono">{{ hotel.owner.cin }}</dd><dt>Contact</dt><dd>{{ hotel.owner.email }}<br>{{ hotel.owner.telephone }}</dd>
+        <dt>Inscrit le</dt><dd>{{ hotel.owner.date_joined|date:"d/m/Y" }}</dd><dt>Autres hôtels</dt><dd>{% for o in others %}{{ o.name }} ({{ o.get_status_display|lower }}){% if not forloop.last %}, {% endif %}{% empty %}aucun{% endfor %}</dd></dl></div></div>
+    <form method="post" action="{% url 'review_decide' hotel.pk %}" class="card card-clean"><div class="card-body">{% csrf_token %}
+      <h2 class="panel-title mb-2">Décision</h2>
+      <label class="form-label" for="note">Message au propriétaire</label>
+      <textarea class="form-control" id="note" name="note" rows="3" placeholder="Obligatoire pour demander des modifications, refuser ou suspendre"></textarea>
+      <div class="d-flex flex-wrap gap-2 mt-3">
+        {% if hotel.status == 'pending' or hotel.status == 'changes' or hotel.status == 'rejected' %}<button class="btn btn-success" name="decision" value="approve"><i class="bi bi-patch-check"></i>Valider</button>{% endif %}
+        {% if hotel.status == 'pending' %}<button class="btn btn-outline-secondary" name="decision" value="changes">Demander des modifications</button>{% endif %}
+        {% if hotel.status == 'pending' or hotel.status == 'changes' %}<button class="btn btn-outline-danger" name="decision" value="reject">Refuser</button>{% endif %}
+        {% if hotel.status == 'approved' %}<button class="btn btn-outline-danger" name="decision" value="suspend">Suspendre</button>{% endif %}
+        {% if hotel.status == 'suspended' %}<button class="btn btn-success" name="decision" value="reinstate">Remettre en ligne</button>{% endif %}
+      </div>
+      {% if hotel.reviewed_at %}<p class="form-text mt-2 mb-0">Dernière décision : {{ hotel.reviewed_by.full_name|default:"—" }}, le {{ hotel.reviewed_at|date:"d/m/Y H:i" }}.</p>{% endif %}
+    </div></form>
+  </div>
+</div>
+{% endblock %}

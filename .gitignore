@@ -19,6 +19,8 @@ db.sqlite3-journal
 staticfiles/
 # user uploads (hotel photos) – generated at runtime, not source code
 media/
+# pièces justificatives des hôtels et CV des candidats (privés)
+private_media/
 
 # Secrets / local config
 .env
@@ -32,3 +34,8 @@ media/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# apprentissage automatique : données téléchargées / recalculées, modèle de comparaison trop lourd (15 Mo)
+ml/data/raw/
+ml/data/processed/
+ml/models/occupancy_pickup_rf.joblib

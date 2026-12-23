@@ -1,0 +1,11 @@
+# Partie apprentissage automatique (ml/) et prévision d'occupation dans l'application.
+# L'application fonctionne sans : la prévision est alors simplement masquée.
+#   pip install -r requirements-ml.txt
+numpy==2.5.2
+pandas==3.0.5
+scikit-learn==1.6.0
+xgboost==3.5.0
+joblib==1.5.3
+# seulement pour refaire l'étude (ml/01_… à 05_…)
+prophet==1.6.0
+matplotlib==3.11.1

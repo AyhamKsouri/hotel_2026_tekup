@@ -2,6 +2,8 @@ import datetime
 
 from django.db import models
 
+from account.storage import private_storage
+
 from . import catalog
 
 
@@ -54,6 +56,12 @@ def hotel_image_path(instance, filename):
     return f'hotels/{instance.owner_id}/{filename}'
 
 
+class HotelQuerySet(models.QuerySet):
+    def public(self):
+        """Hôtels visibles des clients : terminés ET validés par le super-administrateur."""
+        return self.filter(completed_step__gte=3, status=Hotel.APPROVED)
+
+
 class Hotel(models.Model):
     """Un hôtel appartient à l'administrateur qui l'a créé.
 
@@ -61,10 +69,27 @@ class Hotel(models.Model):
     L'hôtel est créé dès l'étape 1 (brouillon) car les images de l'étape 2
     ne peuvent pas être conservées en session.
     """
+    # --- vérification par le super-administrateur (l'hôtel existe-t-il vraiment ?)
+    DRAFT, PENDING, CHANGES, REJECTED, APPROVED, SUSPENDED = (
+        'draft', 'pending', 'changes', 'rejected', 'approved', 'suspended')
+    STATUS_CHOICES = [(DRAFT, 'Brouillon'), (PENDING, 'En attente de validation'),
+                      (CHANGES, 'Modifications demandées'), (REJECTED, 'Refusé'), (APPROVED, 'Validé'),
+                      (SUSPENDED, 'Suspendu')]
+
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
                               related_name='hotels', verbose_name='administrateur')
     completed_step = models.PositiveSmallIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
+    # un hôtel créé dans l'assistant part en brouillon (voir hotel_views) ; un hôtel créé par le code
+    # (données de démo, super-administrateur) est validé d'office
+    status = models.CharField('statut', max_length=10, choices=STATUS_CHOICES, default=APPROVED)
+    latitude = models.DecimalField('latitude', max_digits=9, decimal_places=6, null=True, blank=True)
+    longitude = models.DecimalField('longitude', max_digits=9, decimal_places=6, null=True, blank=True)
+    submitted_at = models.DateTimeField('envoyé pour validation le', null=True, blank=True)
+    reviewed_at = models.DateTimeField('examiné le', null=True, blank=True)
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                                    related_name='+', verbose_name='examiné par')
+    review_note = models.TextField('message du super-administrateur', blank=True)
 
     # --- Étape 1 : informations générales
     name = models.CharField("nom de l'hôtel", max_length=150)
@@ -98,11 +123,42 @@ class Hotel(models.Model):
     price_couple = models.DecimalField('prix chambre couple', max_digits=8, decimal_places=2, null=True, blank=True)
     price_family = models.DecimalField('prix chambre familiale', max_digits=8, decimal_places=2, null=True, blank=True)
 
+    objects = HotelQuerySet.as_manager()
+
     class Meta:
         ordering = ['-created_at']
 
     def __str__(self):
         return self.name
+
+    @property
+    def is_public(self):
+        return self.is_complete and self.status == self.APPROVED
+
+    @property
+    def can_submit_review(self):
+        return self.is_complete and self.status in (self.DRAFT, self.CHANGES, self.REJECTED)
+
+    def review_checklist(self):
+        """Ce qu'il faut fournir avant d'envoyer l'hôtel au super-administrateur : (fait, libellé)."""
+        return [
+            (bool(self.description and len(self.description) >= 80), 'Une description d\'au moins 80 caractères'),
+            (self.gallery.count() >= 3, 'Au moins 3 photos de l\'hôtel'),
+            (self.latitude is not None and self.longitude is not None, 'La position sur la carte (latitude, longitude)'),
+            (self.documents.exists(), 'Au moins une pièce justificative (registre de commerce ou licence touristique)'),
+        ]
+
+    def map_url(self):
+        if self.latitude is None or self.longitude is None:
+            return ''
+        return f'https://www.openstreetmap.org/?mlat={self.latitude}&mlon={self.longitude}#map=16/{self.latitude}/{self.longitude}'
+
+    def map_embed_url(self):
+        if self.latitude is None or self.longitude is None:
+            return ''
+        lat, lon, d = float(self.latitude), float(self.longitude), 0.006
+        return (f'https://www.openstreetmap.org/export/embed.html?bbox={lon - d}%2C{lat - d}%2C{lon + d}%2C{lat + d}'
+                f'&layer=mapnik&marker={lat}%2C{lon}')
 
     def _room_counts(self):
         """Nombre réel de chambres par type. Avant la fin de l'assistant (aucune chambre générée),
@@ -281,6 +337,29 @@ class RoomType(models.Model):
     def feature_list(self):
         return [(catalog.ROOM_FEATURES[k][0], catalog.ROOM_FEATURES[k][1])
                 for k in catalog.ROOM_FEATURES if k in (self.features or [])]
+
+
+def hotel_doc_path(instance, filename):
+    import uuid
+    ext = filename.rsplit('.', 1)[-1].lower() if '.' in filename else 'bin'
+    return f'hotel_docs/{instance.hotel_id}/{uuid.uuid4().hex}.{ext}'      # nom imprévisible
+
+
+class HotelDocument(models.Model):
+    """Pièce justificative envoyée par le propriétaire, vue seulement par lui et le super-administrateur."""
+    KIND_CHOICES = [('registre', 'Registre de commerce'), ('licence', 'Licence ou classement touristique'),
+                    ('cin', "Pièce d'identité du propriétaire"), ('autre', 'Autre justificatif')]
+    hotel = models.ForeignKey('Hotel', on_delete=models.CASCADE, related_name='documents')
+    kind = models.CharField('type de document', max_length=10, choices=KIND_CHOICES, default='registre')
+    file = models.FileField('fichier', upload_to=hotel_doc_path, storage=private_storage)
+    original_name = models.CharField(max_length=200, blank=True)
+    uploaded_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['uploaded_at']
+
+    def __str__(self):
+        return f'{self.get_kind_display()} – {self.hotel.name}'
 
 
 MAX_GALLERY_IMAGES = 20

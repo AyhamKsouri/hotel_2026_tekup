@@ -1,0 +1,8 @@
+variables,modèle,ROC_AUC,PR_AUC,precision@0.5,recall@0.5,F1@0.5
+complet (honnête),Régression logistique,0.797,0.732,0.594,0.743,0.66
+complet (honnête),Random Forest,0.825,0.755,0.741,0.562,0.64
+complet (honnête),XGBoost,0.829,0.776,0.75,0.564,0.644
+disponible dans l'app,Régression logistique,0.663,0.523,0.501,0.601,0.546
+disponible dans l'app,Random Forest,0.676,0.547,0.541,0.333,0.412
+disponible dans l'app,XGBoost,0.695,0.582,0.594,0.334,0.427
+avec pays + dépôt (fuite),XGBoost,0.871,0.825,0.785,0.608,0.685

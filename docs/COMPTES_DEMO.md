@@ -27,7 +27,12 @@ public deployment.
 | Chef | `chef1.royal@service.com` | Week menu planner, stock with − / + buttons, shopping list |
 | Cleaner | `menage1.royal@service.com` | Rooms to clean in the Royal Hammamet Resort |
 | Client | `client@mail.tn` | Amel Ben Salah: an upcoming family stay at the Royal, a past stay in Djerba |
-| Visitor | *(no account)* | Browse every hotel, room and event without logging in |
+| Visitor | *(no account)* | Browse every hotel, room and event, and the job offers (`Emplois`), without logging in |
+| Owner waiting for validation | `proprio@service.com` | Sami Ben Youssef: Hôtel Les Jasmins (Nabeul) is sent for checking, not public yet |
+| Job seeker (chef) | `chef.libre@pro.tn` | No hotel yet: job offers, applications, and a job proposal from the Royal waiting for an answer |
+| Job seeker (reception) | `reception.libre@pro.tn` | No hotel yet: can apply to the night receptionist offer |
+| Job seeker (housekeeping) | `menage.libre@pro.tn` | No hotel yet |
+| Job seeker (HR) | `rh.libre@pro.tn` | No hotel yet: only an owner can hire an HR person (the Tabarka hotel has none) |
 
 Every hotel has the same set of staff accounts, built as `<job><n>.<hotel>@service.com`:
 
@@ -60,6 +65,13 @@ About 420 more clients exist (`…@mail.tn`) so the hotels look busy.
 5. **rh.royal**: dashboard, `Congés` (approve a request), `Paie` → `Préparer les fiches` → `Tout marquer payé`.
 6. **menage1.royal** (or any staff member): `Mon espace` → ask for leave → see it arrive at the HR person.
 7. **gerant**: overview of the 3 hotels, `Mes hôtels` → Royal → tabs `Chambres` / `Équipements et options`.
+   The `Aperçu` tab shows the occupancy forecast for the next 30 nights (machine learning, see `ml/NOTES.md`).
+8. **rh.royal**: `Offres d'emploi` → an offer → move candidates across the columns → `Proposer le poste`;
+   `Candidats` (filters, CVs).
+9. **chef.libre@pro.tn**: only the job search is visible; `Propositions reçues` → accept → the account becomes
+   a chef of the Royal (kitchen pages appear).
+10. **proprio@service.com** then **admin@admin.com**: the owner's `Vérification` tab (checklist, map,
+    documents), then the super-administrator's `Hôtels à vérifier` → `Valider`.
 
 ## Extra accounts that exist only on Ayham's machine
 

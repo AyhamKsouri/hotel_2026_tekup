@@ -1,10 +1,86 @@
 # Grand Hôtel — Full review and redesign report
 
-*Branch `refonte-roles-ui` · 23/12/2026 · 132 automated tests passing*
+*Branch `refonte-roles-ui` · 23/12/2026 · 149 automated tests passing*
 
-This report has two parts. **Part 2** (just below) is the latest round: HR role, editable hotels, busy-hotel
-screens, client website, kitchen, events and demo data. **Part 1** (further down) is the first review: concept,
-roles, login, prices and the first redesign.
+This report has three parts, newest first. **Part 3** (just below): recruitment, hotel validation and machine
+learning. **Part 2**: HR role, editable hotels, busy-hotel screens, client website, kitchen, events and demo
+data. **Part 1** (further down): concept, roles, login, prices and the first redesign.
+
+---
+
+# Part 3 — Recruitment, hotel validation, occupancy forecast
+
+## 1. Staff hire themselves into the platform
+
+Before, a receptionist or a chef could only exist if the HR person typed their account. Now the platform works
+like a hotel job board (Indeed / LinkedIn Jobs practice):
+
+| Step | Who | What happens |
+|---|---|---|
+| Sign up | Professional | `/inscription/pro/`: profession (reception, kitchen, housekeeping, HR) and city. The account has **no hotel and no access** to any hotel page |
+| Profile | Professional | Headline, experience, skills, languages, availability, desired salary, photo, **CV (PDF, private)**, "open to work" switch, completeness bar |
+| Offer | RH (or owner for an RH post) | Job offer: hotel, role, contract, salary range, start date, positions, deadline. Public at `/emplois/` |
+| Apply | Professional | One application per offer, with a cover letter; can withdraw |
+| Pipeline | Recruiter | Columns received → shortlisted → interview (date) → proposal → hired / not retained; private notes; the candidate is notified at each step |
+| Talent pool | Recruiter | Every job seeker they may hire, with filters (profession, city, experience, available now) and CVs |
+| Proposal | Recruiter | Position, contract, salary, hours, start date, **expiry date**. Can also be sent without any application |
+| Accept | Professional | The account joins the hotel with that role; a contract and an employment record are created; other proposals are declined and other applications withdrawn |
+| End of contract | RH | "Fin de contrat": the person leaves the hotel, becomes a job seeker again, and keeps their employment history and payslips |
+
+**Who recruits whom:** the owner recruits the RH, and the RH recruits reception, kitchen and housekeeping
+(`gestion_rh/recruitment.py`). An RH cannot hire an RH. A hotel that is not validated cannot recruit, and its
+offers are hidden.
+
+**Privacy:** CVs are stored outside the public media folder (`private_media/`). Only the candidate and the
+recruiters who are allowed to hire them can download them; anyone else gets a 404.
+
+## 2. Owners sign up, and the super-administrator checks the hotel is real
+
+| Status | Meaning |
+|---|---|
+| Draft | Being written by the owner (the 3-step wizard, then the `Vérification` tab) |
+| Pending | Sent for checking. Requirements: description of at least 80 characters, at least 3 photos, map position, at least one proof document (trade register, tourism licence, owner ID) |
+| Changes requested / Refused | With the super-administrator's message (required). The owner fixes and sends again |
+| Approved | Public, bookable, can recruit |
+| Suspended | Taken offline, with a reason; can be reinstated |
+
+Until it is approved, a hotel is invisible to clients (404, not in lists, cannot be booked). The owner can still
+prepare it and see a preview. The super-administrator has a review queue (`Hôtels à vérifier`): photos, map,
+documents, owner details, other hotels with the same name, and the decision buttons. Who decided, when and why
+is recorded.
+
+## 3. Machine learning: occupancy forecast (US26–US28)
+
+The full step-by-step journal (data, cleaning, every model tried, numbers, choice, limits) is in
+**`ml/NOTES.md`**. In short:
+
+- **Data:** *Hotel booking demand* (Antonio, de Almeida & Nunes, 2019, CC BY 4.0): 119,390 real bookings
+  from two hotels, 2015–2017.
+- **Task:** predict how full each of the next 60 nights will be, from the bookings already on the books.
+- **Compared, on March–August 2017 (never seen in training):** same day last year (7.0 % error), Prophet
+  (6.0 %), the classic hotel "pick-up" method (4.6 %), Random Forest (3.8 %), XGBoost (4.0 %). At 60 days,
+  machine learning makes 22 % less error than the classic method.
+- **Shipped:** XGBoost (0.5 MB; the Random Forest is 0.1 point better but 30 times bigger). Errors: 2.5 % at
+  7 days, 5 % at 60 days.
+- **In the app:** a 30-night chart on each hotel's `Aperçu` tab (already booked, plus bookings still
+  expected), and a `Prévue 7 nuits` column on the owner dashboard. Without the ML libraries the app still
+  runs and hides the forecast.
+- **Also studied, not shipped:** cancellation prediction. AUC 0.83 with the dataset's full fields, but only 0.70
+  with what our app records. It becomes worth it once bookings store the deposit and the sales channel.
+
+## 4. Tests
+
+149 tests pass (`USE_SQLITE=1 python manage.py test`). Added in part 3:
+
+- signups;
+- hotel verification (checklist, private documents, every decision);
+- the full hiring flow;
+- who may recruit whom;
+- applications and their rules;
+- expired proposals;
+- CV privacy and end of contract;
+- the forecast;
+- a job seeker added to the page crawler.
 
 ---
 
@@ -258,7 +334,7 @@ The robot test (`account/test_crawl.py`) opens **every page and button for every
 | 4 | Promotions and promo codes | US15, US24 |
 | 5 | Real statistics (occupancy and revenue over time, charts) | US19 |
 | 6 | AI bracelet, reviews and moderation | US20–22 |
-| 7 | Occupancy prediction (Random Forest, XGBoost, Prophet) | US26–28 |
+| ✓ | Occupancy prediction (Random Forest, XGBoost, Prophet) — **done in part 3** | US26–28 |
 | ✓ | **No-show handling** — **done in part 2** | new |
 | — | **Event sign-up:** clients can see events but not register (capacity not enforced) | new |
 | — | **Income tax (IRPP) on payslips** | new |

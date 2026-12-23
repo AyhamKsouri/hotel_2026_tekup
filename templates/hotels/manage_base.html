@@ -12,5 +12,6 @@
 <nav class="tabs" aria-label="Fiche de l'hôtel">
   {% for name, label, icon in tabs %}<a class="tab{% if name == tab %} on{% endif %}" href="{% url name hotel.pk %}"><i class="bi {{ icon }}"></i>{{ label }}</a>{% endfor %}
 </nav>
+{% if hotel.status != 'approved' and tab != 'hotel_verify' %}<div class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2"><span><b>{{ hotel.get_status_display }}</b> : l'hôtel n'est pas encore visible des clients.</span><a class="btn btn-sm btn-outline-secondary" href="{% url 'hotel_verify' hotel.pk %}">Vérification</a></div>{% endif %}
 {% block tab %}{% endblock %}
 {% endblock %}

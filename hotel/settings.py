@@ -152,6 +152,8 @@ STATICFILES_DIRS = [BASE_DIR / 'static']
 # Fichiers envoyés (images des chambres des hôtels)
 MEDIA_URL = 'media/'
 MEDIA_ROOT = BASE_DIR / 'media'
+# pièces justificatives des hôtels et CV : jamais servis par MEDIA_URL, lus par des vues contrôlées
+PRIVATE_MEDIA_ROOT = BASE_DIR / 'private_media'
 DATA_UPLOAD_MAX_NUMBER_FIELDS = 3000
 
 HOTEL_NAME = 'Grand Hôtel'

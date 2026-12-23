@@ -1,0 +1,42 @@
+{% extends 'hotels/manage_base.html' %}
+{% block tab %}
+<div class="verify-status st-{{ hotel.status }}">
+  <i class="bi {% if hotel.status == 'approved' %}bi-patch-check-fill{% elif hotel.status == 'pending' %}bi-hourglass-split{% elif hotel.status == 'changes' %}bi-pencil-square{% else %}bi-shield-exclamation{% endif %}"></i>
+  <div><b>{{ hotel.get_status_display }}</b>
+    <span>{% if hotel.status == 'approved' %}Votre hôtel est vérifié : il est visible des clients, prend des réservations et peut recruter.
+    {% elif hotel.status == 'pending' %}Envoyé le {{ hotel.submitted_at|date:"j F à H\hi" }}. Le super-administrateur vérifie que l'hôtel existe ; vous serez prévenu.
+    {% elif hotel.status == 'changes' %}Le super-administrateur demande des modifications. Corrigez puis renvoyez.
+    {% elif hotel.status == 'rejected' %}Votre hôtel a été refusé. Vous pouvez corriger et renvoyer votre dossier.
+    {% elif hotel.status == 'suspended' %}Votre hôtel est suspendu : il n'apparaît plus aux clients.
+    {% else %}Complétez la liste ci-dessous puis envoyez votre hôtel pour validation. Tant qu'il n'est pas validé, il reste invisible.{% endif %}</span>
+    {% if hotel.review_note %}<blockquote class="review-note">« {{ hotel.review_note }} »<small>{{ hotel.reviewed_by.full_name|default:"Super-administrateur" }}, le {{ hotel.reviewed_at|date:"d/m/Y" }}</small></blockquote>{% endif %}</div>
+</div>
+<div class="row g-3">
+  <div class="col-lg-5"><div class="card card-clean mb-3"><div class="card-body">
+    <h2 class="panel-title mb-3">Dossier de vérification</h2>
+    {% for done, label in checklist %}<div class="todo-line static"><i class="bi {% if done %}bi-check-circle-fill text-success{% else %}bi-circle{% endif %}"></i>{{ label }}</div>{% endfor %}
+    {% if hotel.can_submit_review %}<form method="post" action="{% url 'hotel_submit' hotel.pk %}" class="mt-3">{% csrf_token %}<button class="btn btn-primary w-100"><i class="bi bi-send"></i>Envoyer pour validation</button></form>{% endif %}
+    <p class="form-text mt-2 mb-0">Le super-administrateur compare l'adresse, la position, les photos et vos justificatifs pour vérifier que l'hôtel existe vraiment.</p>
+  </div></div>
+  <form method="post" class="card card-clean"><div class="card-body">{% csrf_token %}<input type="hidden" name="action" value="location">
+    <h2 class="panel-title mb-1">Position sur la carte</h2>
+    <p class="small text-secondary">Sur <a href="https://www.openstreetmap.org/search?query={{ hotel.address|urlencode }}%2C%20{{ hotel.city|urlencode }}" target="_blank" rel="noopener">OpenStreetMap</a>, faites un clic droit sur l'hôtel → « Afficher l'adresse » : les deux nombres sont la latitude et la longitude.</p>
+    {% for e in loc.non_field_errors %}<div class="alert alert-danger">{{ e }}</div>{% endfor %}
+    <div class="row g-2"><div class="col-6"><label class="form-label" for="{{ loc.latitude.id_for_label }}">Latitude</label>{{ loc.latitude }}</div><div class="col-6"><label class="form-label" for="{{ loc.longitude.id_for_label }}">Longitude</label>{{ loc.longitude }}</div></div>
+    <button class="btn btn-outline-secondary mt-3"><i class="bi bi-geo-alt"></i>Enregistrer la position</button>
+    {% if hotel.map_embed_url %}<iframe class="map-frame mt-3" src="{{ hotel.map_embed_url }}" title="Position de l'hôtel" loading="lazy"></iframe>{% endif %}
+  </div></form></div>
+  <div class="col-lg-7"><div class="card card-clean"><div class="card-body">
+    <h2 class="panel-title mb-1">Pièces justificatives</h2>
+    <p class="small text-secondary">Registre de commerce, licence ou classement touristique, pièce d'identité du propriétaire. PDF ou image, 8 Mo max. <b>Seul le super-administrateur les voit</b> ; elles ne sont jamais publiées.</p>
+    {% for d in documents %}<div class="task"><i class="bi bi-file-earmark-lock fs-5 text-secondary"></i><div class="who-line"><a href="{% url 'hotel_doc' d.pk %}" target="_blank" rel="noopener">{{ d.get_kind_display }}</a><div>{{ d.original_name }} · ajouté le {{ d.uploaded_at|date:"d/m/Y" }}</div></div>
+      {% if hotel.status != 'pending' %}<form method="post" action="{% url 'hotel_doc_delete' hotel.pk d.pk %}">{% csrf_token %}<button class="btn btn-sm btn-link text-danger">Supprimer</button></form>{% endif %}</div>
+    {% empty %}<p class="small text-secondary">Aucun document pour l'instant.</p>{% endfor %}
+    <form method="post" enctype="multipart/form-data" class="row g-2 align-items-end mt-2">{% csrf_token %}<input type="hidden" name="action" value="document">
+      <div class="col-md-5"><label class="form-label" for="{{ doc.kind.id_for_label }}">Type</label>{{ doc.kind }}</div>
+      <div class="col-md-5"><label class="form-label" for="{{ doc.file.id_for_label }}">Fichier</label>{{ doc.file }}{% for e in doc.file.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
+      <div class="col-md-2"><button class="btn btn-outline-secondary w-100">Ajouter</button></div>
+    </form>
+  </div></div></div>
+</div>
+{% endblock %}

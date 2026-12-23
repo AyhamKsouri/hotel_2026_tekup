@@ -1,0 +1,57 @@
+hotel,horizon,model,MAE_rooms,MAPE_%,MAE_points
+City Hotel,7,Même jour l'an dernier,15.43,7.29,6.86
+City Hotel,7,Prophet,10.96,5.39,4.87
+City Hotel,7,Pick-up classique,4.72,2.27,2.1
+City Hotel,7,Random Forest (calendrier),27.12,12.56,12.05
+City Hotel,7,XGBoost (calendrier),26.12,12.11,11.61
+City Hotel,7,Random Forest (pick-up),5.71,2.73,2.54
+City Hotel,7,XGBoost (pick-up),6.35,3.05,2.82
+City Hotel,14,Même jour l'an dernier,15.43,7.29,6.86
+City Hotel,14,Prophet,10.96,5.39,4.87
+City Hotel,14,Pick-up classique,6.55,3.16,2.91
+City Hotel,14,Random Forest (calendrier),27.12,12.56,12.05
+City Hotel,14,XGBoost (calendrier),26.12,12.11,11.61
+City Hotel,14,Random Forest (pick-up),6.09,2.91,2.71
+City Hotel,14,XGBoost (pick-up),7.29,3.48,3.24
+City Hotel,30,Même jour l'an dernier,15.43,7.29,6.86
+City Hotel,30,Prophet,10.96,5.39,4.87
+City Hotel,30,Pick-up classique,10.38,5.06,4.62
+City Hotel,30,Random Forest (calendrier),27.12,12.56,12.05
+City Hotel,30,XGBoost (calendrier),26.12,12.11,11.61
+City Hotel,30,Random Forest (pick-up),8.4,4.01,3.73
+City Hotel,30,XGBoost (pick-up),9.24,4.4,4.11
+City Hotel,60,Même jour l'an dernier,15.43,7.29,6.86
+City Hotel,60,Prophet,10.96,5.39,4.87
+City Hotel,60,Pick-up classique,15.14,7.43,6.73
+City Hotel,60,Random Forest (calendrier),27.12,12.56,12.05
+City Hotel,60,XGBoost (calendrier),26.12,12.11,11.61
+City Hotel,60,Random Forest (pick-up),13.03,6.16,5.79
+City Hotel,60,XGBoost (pick-up),13.15,6.21,5.85
+Resort Hotel,7,Même jour l'an dernier,11.24,6.78,6.11
+Resort Hotel,7,Prophet,10.41,6.55,5.66
+Resort Hotel,7,Pick-up classique,4.76,2.85,2.58
+Resort Hotel,7,Random Forest (calendrier),9.82,5.84,5.34
+Resort Hotel,7,XGBoost (calendrier),10.27,6.15,5.58
+Resort Hotel,7,Random Forest (pick-up),3.99,2.44,2.17
+Resort Hotel,7,XGBoost (pick-up),3.82,2.31,2.08
+Resort Hotel,14,Même jour l'an dernier,11.24,6.78,6.11
+Resort Hotel,14,Prophet,10.41,6.55,5.66
+Resort Hotel,14,Pick-up classique,7.2,4.24,3.91
+Resort Hotel,14,Random Forest (calendrier),9.82,5.84,5.34
+Resort Hotel,14,XGBoost (calendrier),10.27,6.15,5.58
+Resort Hotel,14,Random Forest (pick-up),6.21,3.75,3.37
+Resort Hotel,14,XGBoost (pick-up),5.72,3.41,3.11
+Resort Hotel,30,Même jour l'an dernier,11.24,6.78,6.11
+Resort Hotel,30,Prophet,10.41,6.55,5.66
+Resort Hotel,30,Pick-up classique,8.61,5.16,4.68
+Resort Hotel,30,Random Forest (calendrier),9.82,5.84,5.34
+Resort Hotel,30,XGBoost (calendrier),10.27,6.15,5.58
+Resort Hotel,30,Random Forest (pick-up),6.68,4.02,3.63
+Resort Hotel,30,XGBoost (pick-up),6.6,3.98,3.59
+Resort Hotel,60,Même jour l'an dernier,11.24,6.78,6.11
+Resort Hotel,60,Prophet,10.41,6.55,5.66
+Resort Hotel,60,Pick-up classique,10.1,6.17,5.49
+Resort Hotel,60,Random Forest (calendrier),9.82,5.84,5.34
+Resort Hotel,60,XGBoost (calendrier),10.27,6.15,5.58
+Resort Hotel,60,Random Forest (pick-up),6.98,4.4,3.79
+Resort Hotel,60,XGBoost (pick-up),7.83,4.87,4.26

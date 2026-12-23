@@ -14,9 +14,9 @@ que **son** hôtel. Le propriétaire (administrateur) configure ses hôtels et s
 
 | Rôle | Périmètre | Ce qu'il fait |
 |---|---|---|
-| Super-administrateur | Tout le groupe | Crée les administrateurs, voit tous les hôtels (`createsuperuser`) |
-| Administrateur (propriétaire) | **Ses** hôtels | Crée et modifie ses hôtels (chambres, prix, équipements, formules, photos), ses événements ; nomme le RH ; suit occupation et encaissements ; peut tout faire à la place du RH |
-| Ressources humaines (RH) | **Son** hôtel | Comptes et contrats du personnel, paie du mois (CNSS 9,18 %), congés, départs |
+| Super-administrateur | Tout le groupe | Vérifie et valide les hôtels proposés par les propriétaires (`Hôtels à vérifier`), voit tous les hôtels et tous les comptes (`createsuperuser`) |
+| Administrateur (propriétaire) | **Ses** hôtels | S'inscrit lui-même, crée ses hôtels (photos, position, pièces justificatives) et les envoie en vérification ; une fois validés : chambres, prix, formules, événements ; **recrute son RH** ; suit occupation, prévision et encaissements |
+| Ressources humaines (RH) | **Son** hôtel | **Recrute** réception, cuisine et ménage (offres d'emploi, candidatures, propositions) ; contrats, paie du mois (CNSS 9,18 %), congés, fins de contrat |
 | Réceptionniste | **Son** hôtel | Demandes, réservations, check-in / check-out, clients, factures, calendrier, ménage |
 | Chef cuisinier | **Son** hôtel | Menu de la semaine (grille), menu du jour, stock (− / +), liste de courses |
 | Agent de nettoyage | **Son** hôtel | Chambres à nettoyer, chambre nettoyée, rappels |
@@ -27,8 +27,12 @@ demandes de congé et ses fiches de paie.
 
 - **Une seule page de connexion** (`/connexion/`), par **e-mail ou CIN** : chacun arrive dans son espace.
   Les anciennes adresses `/espace/<rôle>/` y mènent aussi. Après 5 échecs, la connexion est bloquée 15 minutes.
-- **Inscription publique = compte client uniquement** (`/inscription/`, n'importe quelle adresse e-mail).
-  Le personnel est créé par le RH de l'hôtel (ou par l'administrateur) dans **Équipe**, avec son contrat.
+- **Trois inscriptions publiques** : client (`/inscription/`), professionnel de l'hôtellerie
+  (`/inscription/pro/` : réceptionniste, cuisinier, agent de ménage ou RH) et propriétaire
+  (`/inscription/proprietaire/`).
+- **Un professionnel sans hôtel ne voit que la recherche d'emploi** : offres, candidatures, propositions reçues,
+  son profil et son CV. Il rejoint un hôtel en acceptant une proposition ; à la fin de son contrat, il redevient
+  demandeur d'emploi et garde l'historique de ses postes et de ses fiches de paie.
 - **Deux mises en page** : les clients restent sur le site (menu en haut) ; le personnel a un back-office
   (menu à gauche) qui affiche son rôle et son hôtel.
 - **Mon compte** : chacun modifie son nom, son téléphone et son mot de passe.
@@ -133,6 +137,16 @@ Règles :
 - **Prix d'une réservation** : chaque chambre est facturée à la nuit (prix du type + supplément de la formule),
   plus les services choisis (par séjour, par nuit ou par personne payante ; enfants de moins de 11 ans gratuits).
 - **Annulation par le client** : possible jusqu'à la veille de l'arrivée, tant que la facture n'est pas payée.
+- **Recrutement** : le propriétaire recrute le RH, le RH recrute le reste de l'équipe. Offres d'emploi publiques
+  (`/emplois/`), suivi des candidatures en colonnes (reçues → présélection → entretien → proposition →
+  embauché), base des candidats avec filtres, proposition d'embauche directe (salaire, contrat, date limite).
+  Les CV ne sont pas publics : seuls le candidat et les recruteurs qui peuvent l'embaucher les ouvrent.
+- **Vérification des hôtels** : un hôtel n'est visible et réservable qu'après validation du super-administrateur
+  (au moins 3 photos, description, position sur la carte, une pièce justificative). Il peut valider, demander
+  des modifications, refuser ou suspendre ; les pièces sont stockées hors du dossier public (`private_media/`).
+- **Prévision d'occupation par apprentissage automatique** : sur la fiche de chaque hôtel (30 prochaines
+  nuits) et sur le tableau de bord du propriétaire. Étude complète dans `ml/NOTES.md` ; bibliothèques
+  facultatives : `pip install -r requirements-ml.txt`.
 - Le rapport complet de la refonte (logique, rôles, interface) est dans `docs/RAPPORT_REFONTE.md`.
 
 ## Personnalisation
@@ -149,7 +163,8 @@ Bootstrap 5 et Bootstrap Icons sont inclus en local.
 | `gestion_hotel/` | Hôtels (assistant 3 étapes), services, formules, réservation client, calcul des prix, événements |
 | `gestion_rooms/` | Chambres, réservations, factures, ménage, espace réceptionniste (`reception_views.py`) |
 | `gestion_repas/` | Menus (jour, semaine), stock de la cuisine, liste de courses |
-| `gestion_rh/` | Ressources humaines : contrats, fiches de paie, congés, « Mon espace » |
+| `gestion_rh/` | Ressources humaines : contrats, fiches de paie, congés, « Mon espace », recrutement (`recruitment.py`, `recruit_views.py`) |
+| `ml/` | Étude d'apprentissage automatique (prévision d'occupation) : scripts, rapports, modèle livré |
 | `demo/photos/` | Photos de démonstration (licences libres) utilisées par `seed_demo` |
 | `gestion_equipments/` | Stock d'équipements (à venir) |
 | `templates/`, `static/` | Gabarits HTML et ressources |

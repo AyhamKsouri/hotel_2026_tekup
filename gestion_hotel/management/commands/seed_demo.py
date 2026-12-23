@@ -24,10 +24,13 @@ from django.utils import timezone
 
 from gestion_hotel.models import BookingPlan, Event, Hotel, HotelAmenity, HotelImage, HotelService, RoomType
 from gestion_repas.models import Menu, StockProduct
-from gestion_rh.models import Contract, Leave, Payslip, month_end, month_start
+from gestion_hotel.models import HotelDocument
+from gestion_rh.models import (Application, Contract, Employment, Experience, JobOffer, JobProposal, Leave, Payslip,
+                               StaffProfile, month_end, month_start)
 from gestion_rooms.models import Booking, CleaningTask, Invoice, Reservation, Room
 
-from .demo_data import DISHES, EXISTING, FIRST_NAMES, HOTELS, LAST_NAMES, POSITIONS, STOCK
+from .demo_data import (CITIES, DISHES, EXISTING, FIRST_NAMES, HOTELS, LAST_NAMES, OFFERS, PENDING_HOTEL,
+                        POSITIONS, SEEKER_TITLES, SEEKERS, STOCK)
 
 User = get_user_model()
 DEMO_PASSWORD = 'Passw0rd!x'           # mot de passe de démonstration (base locale uniquement)
@@ -99,12 +102,15 @@ class Command(BaseCommand):
                 created += 1
             self.complete_existing()
             self.demo_client()
+            self.job_seekers()
+            self.recruiting()
+            self.pending_hotel()
         self.stdout.write(self.style.SUCCESS(
             f'{created} hôtel(s) créé(s). Base : {Hotel.objects.count()} hôtels, {Room.objects.count()} chambres, '
             f'{User.objects.count()} comptes, {Reservation.objects.count()} réservations.'))
 
     def wipe(self):
-        names = [h['name'] for h in HOTELS]
+        names = [h['name'] for h in HOTELS] + [PENDING_HOTEL['name']]
         hotels = Hotel.objects.filter(name__in=names)
         Invoice.objects.filter(reservation__room__hotel__in=hotels).delete()
         Reservation.objects.filter(room__hotel__in=hotels).delete()
@@ -118,6 +124,8 @@ class Command(BaseCommand):
         Reservation.objects.filter(client__in=guests).delete()
         Booking.objects.filter(client__in=guests).delete()
         guests.delete()
+        User.objects.filter(email__endswith='@pro.tn').delete()           # demandeurs d'emploi de démo
+        User.objects.filter(email=PENDING_HOTEL['owner'][0]).delete()
         self.used_cins = set(User.objects.values_list('cin', flat=True))
 
     def owners(self):
@@ -216,6 +224,8 @@ class Command(BaseCommand):
         Contract.objects.create(user=u, position=title, contract_type=kind, start_date=start, end_date=end,
                                 base_salary=Decimal(salary + random.randint(-6, 6) * 10),
                                 annual_leave_days=18 if role != 'rh' else 24)
+        if u.hotel_id and not Employment.objects.filter(user=u, end__isnull=True).exists():
+            Employment.objects.create(user=u, hotel_id=u.hotel_id, role=role, position=title, start=start)
 
     def hr_life(self, h, people):
         """Congés (un absent aujourd'hui, une demande à valider) et fiches de paie du mois dernier."""
@@ -397,3 +407,153 @@ class Command(BaseCommand):
                     self.contract(u, u.role, counters[u.role])
             if not Leave.objects.filter(user__in=staff).exists() and not Payslip.objects.filter(user__in=staff).exists():
                 self.hr_life(h, staff)
+
+
+    # ------------------------------------------------------------------ recrutement
+    @staticmethod
+    def pdf(lines):
+        """Petit PDF d'une page (CV ou justificatif de démonstration), sans bibliothèque."""
+        def esc(t):
+            return t.replace('\\', '\\\\').replace('(', '\\(').replace(')', '\\)')
+        body = 'BT /F1 13 Tf 56 780 Td 19 TL ' + ' '.join(f'({esc(x)}) Tj T*' for x in lines) + ' ET'
+        stream = body.encode('cp1252', 'replace')
+        objs = [b'<< /Type /Catalog /Pages 2 0 R >>', b'<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+                b'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R '
+                b'/Resources << /Font << /F1 5 0 R >> >> >>',
+                b'<< /Length ' + str(len(stream)).encode() + b' >>\nstream\n' + stream + b'\nendstream',
+                b'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>']
+        out, offsets = bytearray(b'%PDF-1.4\n'), []
+        for i, o in enumerate(objs, 1):
+            offsets.append(len(out))
+            out += f'{i} 0 obj\n'.encode() + o + b'\nendobj\n'
+        xref = len(out)
+        out += f'xref\n0 {len(objs) + 1}\n0000000000 65535 f \n'.encode()
+        out += b''.join(f'{o:010d} 00000 n \n'.encode() for o in offsets)
+        out += f'trailer\n<< /Size {len(objs) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n'.encode()
+        return bytes(out)
+
+    def seeker(self, email, role, prenom, nom, headline, city, years, langs, skills, with_cv):
+        from django.core.files.base import ContentFile
+        u, created = self.user(email, role, prenom, nom)
+        if not created:
+            return u
+        p = StaffProfile.objects.create(
+            user=u, headline=headline, city=city, years_experience=years, languages=langs, skills=skills,
+            mobile=random.random() < .4, desired_salary=Decimal(random.choice([900, 1100, 1300, 1600, 2000])),
+            available_from=self.today + timedelta(days=random.choice([0, 0, 7, 15, 30])),
+            about=f'{headline}. Sérieux, ponctuel, à l\'aise en équipe et avec une clientèle internationale.')
+        employers = ['Hôtel El Mouradi', 'Résidence Les Palmiers', 'Dar Zarrouk', 'Hôtel Abou Nawas', 'Club Calimera',
+                     'Restaurant Le Golfe', 'Hôtel Majestic', 'Iberostar Selection']
+        start = self.today - timedelta(days=365 * max(years, 1))
+        for i in range(min(3, max(1, years // 3))):
+            end = start + timedelta(days=random.randint(300, 900))
+            Experience.objects.create(profile=p, title=random.choice(SEEKER_TITLES[role]), employer=random.choice(employers),
+                                      city=random.choice(CITIES), start=start, end=min(end, self.today - timedelta(days=30)),
+                                      description='Missions variées en haute saison')
+            start = end + timedelta(days=20)
+        if with_cv:
+            lines = [f'{prenom} {nom}', headline, f'{city} · {u.telephone} · {email}', '',
+                     f'Expérience : {years} ans', f'Langues : {langs}', f'Compétences : {skills}', '',
+                     'CV de démonstration (données fictives)']
+            p.cv.save('cv.pdf', ContentFile(self.pdf(lines)), save=True)
+        return u
+
+    def job_seekers(self):
+        for email, role, prenom, nom, headline, city, years, langs, skills in SEEKERS:
+            self.seeker(email, role, prenom, nom, headline, city, years, langs, skills, with_cv=True)
+        roles = ['receptionist'] * 7 + ['chef'] * 6 + ['cleaner'] * 8 + ['rh'] * 3
+        for i, role in enumerate(roles, 1):
+            prenom, nom = self.person()
+            years = random.randint(0, 12)
+            title = random.choice(SEEKER_TITLES[role])
+            self.seeker(f'{ascii_slug(prenom)}.{ascii_slug(nom)}{i}@pro.tn', role, prenom, nom,
+                        f'{title}{", " + str(years) + " ans d" + chr(39) + "expérience" if years else ", premier emploi"}',
+                        random.choice(CITIES), years, random.choice(['arabe, français', 'arabe, français, anglais',
+                                                                     'arabe, français, italien']),
+                        random.choice(['service client, travail en équipe', 'Opera PMS, caisse', 'HACCP, découpe',
+                                       'repassage, lingerie', 'paie, recrutement']), with_cv=random.random() < .5)
+
+    def recruiting(self):
+        if JobOffer.objects.exists():
+            return
+        seekers = {r: list(User.objects.filter(email__endswith='@pro.tn', role=r, hotel__isnull=True)
+                           .exclude(email__in=[s[0] for s in SEEKERS])) for r in ('receptionist', 'chef', 'cleaner', 'rh')}
+        fixed = {s[1]: User.objects.get(email=s[0]) for s in SEEKERS}
+        offers = {}
+        for hotel_name, who, role, title, ctype, smin, smax, n, days, desc, req in OFFERS:
+            h = Hotel.objects.filter(name=hotel_name).first()
+            if h is None:
+                continue
+            author = h.owner if who == 'owner' else User.objects.filter(role='rh', hotel=h).first() or h.owner
+            offers[title] = JobOffer.objects.create(
+                hotel=h, role=role, title=title, contract_type=ctype, salary_min=smin, salary_max=smax, positions=n,
+                start_date=self.today + timedelta(days=days), deadline=self.today + timedelta(days=25),
+                description=desc, requirements=req, created_by=author)
+
+        def app(title, user, status, days_ago=3):
+            o = offers.get(title)
+            if o is None or user is None:
+                return
+            a = Application.objects.create(offer=o, candidate=user, status=status,
+                                           cover_letter='Votre établissement m\'intéresse beaucoup ; je suis disponible rapidement.')
+            if status == Application.INTERVIEW:
+                a.interview_at = timezone.make_aware(datetime.combine(self.today + timedelta(days=2), time(10, 30)))
+                a.save(update_fields=['interview_at'])
+            Application.objects.filter(pk=a.pk).update(created_at=self.now - timedelta(days=days_ago))
+
+        pick = lambda r: seekers[r].pop() if seekers[r] else None   # noqa: E731
+        app('Réceptionniste de nuit', fixed['receptionist'], Application.INTERVIEW, 6)
+        for st in (Application.APPLIED, Application.SHORTLISTED, Application.REJECTED):
+            app('Réceptionniste de nuit', pick('receptionist'), st)
+        app("Valet ou femme de chambre (saison d'été)", fixed['cleaner'], Application.APPLIED, 1)
+        for st in (Application.APPLIED, Application.APPLIED, Application.SHORTLISTED, Application.INTERVIEW):
+            app("Valet ou femme de chambre (saison d'été)", pick('cleaner'), st)
+        for st in (Application.APPLIED, Application.SHORTLISTED, Application.REJECTED):
+            app('Chef de partie (chaud)', pick('chef'), st)
+        for st in (Application.APPLIED, Application.APPLIED):
+            app('Commis de cuisine', pick('chef'), st)
+        app('Responsable des ressources humaines', fixed['rh'], Application.SHORTLISTED, 4)
+        app('Responsable des ressources humaines', pick('rh'), Application.APPLIED)
+        royal = Hotel.objects.filter(name='Royal Hammamet Resort').first()
+        if royal:
+            JobProposal.objects.create(
+                hotel=royal, candidate=fixed['chef'], role='chef', position='Second de cuisine', contract_type='cdi',
+                base_salary=Decimal('1650'), start_date=self.today + timedelta(days=14),
+                expires_on=self.today + timedelta(days=7), sent_by=User.objects.filter(role='rh', hotel=royal).first(),
+                message='Votre profil nous a beaucoup plu : nous serions heureux de vous accueillir en cuisine.')
+
+    def pending_hotel(self):
+        from django.core.files.base import ContentFile
+        spec = PENDING_HOTEL
+        if Hotel.objects.filter(name=spec['name']).exists():
+            return
+        email, prenom, nom = spec['owner']
+        owner, _ = self.user(email, 'admin', prenom, nom)
+        h = Hotel(owner=owner, name=spec['name'], phone=spec['phone'], stars=spec['stars'], country=spec['country'],
+                  city=spec['city'], address=spec['address'], description=spec['description'], completed_step=3,
+                  status=Hotel.PENDING, latitude=Decimal(spec['lat']), longitude=Decimal(spec['lon']),
+                  submitted_at=self.now - timedelta(hours=20))
+        for cat, (count, price, photo, cap) in spec['rooms'].items():
+            setattr(h, f'count_{cat}', count)
+            setattr(h, f'price_{cat}', Decimal(price))
+            setattr(h, f'image_{cat}', self.photo(photo))
+        h.save()
+        for key in spec['gallery']:
+            HotelImage.objects.create(hotel=h, image=self.photo(key))
+        rooms = []
+        for cat, (count, price, _photo, cap) in spec['rooms'].items():
+            RoomType.objects.create(hotel=h, category=cat, capacity=cap)
+            rooms += [Room(hotel=h, number=f'{PREFIX[cat]}{i:03d}', category=cat, capacity=cap,
+                           price_per_night=Decimal(price)) for i in range(1, count + 1)]
+        Room.objects.bulk_create(rooms)
+        BookingPlan.objects.create(hotel=h, name='Petit-déjeuner inclus', board='breakfast', supplement=0)
+        HotelAmenity.objects.create(hotel=h, kind='pool')
+        HotelAmenity.objects.create(hotel=h, kind='garden')
+        for kind, title in (('registre', 'Extrait du registre de commerce'), ('licence', 'Classement touristique ONTT')):
+            pdf = self.pdf([title, spec['name'], spec['address'], f'Propriétaire : {prenom} {nom}', '',
+                            'Document de démonstration (fictif)'])
+            HotelDocument.objects.create(hotel=h, kind=kind, original_name=f'{kind}.pdf',
+                                         file=ContentFile(pdf, name=f'{kind}.pdf'))
+        from account.models import Notification
+        Notification.objects.bulk_create([Notification(user=u, message=f'Nouvel hôtel à vérifier : « {h.name} » ({h.city}).')
+                                          for u in User.objects.filter(is_superuser=True)])

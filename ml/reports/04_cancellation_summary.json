@@ -1,0 +1,70 @@
+{
+ "train_rows": 78589,
+ "test_rows": 40619,
+ "test_cancel_rate": 0.387,
+ "results": [
+  {
+   "variables": "complet (honnête)",
+   "modèle": "Régression logistique",
+   "ROC_AUC": 0.797,
+   "PR_AUC": 0.732,
+   "precision@0.5": 0.594,
+   "recall@0.5": 0.743,
+   "F1@0.5": 0.66
+  },
+  {
+   "variables": "complet (honnête)",
+   "modèle": "Random Forest",
+   "ROC_AUC": 0.825,
+   "PR_AUC": 0.755,
+   "precision@0.5": 0.741,
+   "recall@0.5": 0.562,
+   "F1@0.5": 0.64
+  },
+  {
+   "variables": "complet (honnête)",
+   "modèle": "XGBoost",
+   "ROC_AUC": 0.829,
+   "PR_AUC": 0.776,
+   "precision@0.5": 0.75,
+   "recall@0.5": 0.564,
+   "F1@0.5": 0.644
+  },
+  {
+   "variables": "disponible dans l'app",
+   "modèle": "Régression logistique",
+   "ROC_AUC": 0.663,
+   "PR_AUC": 0.523,
+   "precision@0.5": 0.501,
+   "recall@0.5": 0.601,
+   "F1@0.5": 0.546
+  },
+  {
+   "variables": "disponible dans l'app",
+   "modèle": "Random Forest",
+   "ROC_AUC": 0.676,
+   "PR_AUC": 0.547,
+   "precision@0.5": 0.541,
+   "recall@0.5": 0.333,
+   "F1@0.5": 0.412
+  },
+  {
+   "variables": "disponible dans l'app",
+   "modèle": "XGBoost",
+   "ROC_AUC": 0.695,
+   "PR_AUC": 0.582,
+   "precision@0.5": 0.594,
+   "recall@0.5": 0.334,
+   "F1@0.5": 0.427
+  },
+  {
+   "variables": "avec pays + dépôt (fuite)",
+   "modèle": "XGBoost",
+   "ROC_AUC": 0.871,
+   "PR_AUC": 0.825,
+   "precision@0.5": 0.785,
+   "recall@0.5": 0.608,
+   "F1@0.5": 0.685
+  }
+ ]
+}

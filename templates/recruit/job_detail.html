@@ -1,0 +1,31 @@
+{% extends 'base.html' %}{% block title %}{{ offer.title }}{% endblock %}
+{% block content %}
+<a class="back-link" href="{% url 'job_board' %}"><i class="bi bi-arrow-left"></i>Toutes les offres</a>
+<div class="hd-grid">
+  <div class="hd-main">
+    <span class="small text-secondary">{{ offer.role_label }} · {{ offer.get_contract_type_display }}{% if offer.status != 'open' %} · <b>{{ offer.get_status_display }}</b>{% endif %}</span>
+    <h1 class="serif mt-1" style="font-size:clamp(2rem,4vw,2.6rem)">{{ offer.title }}</h1>
+    <p class="text-secondary"><a href="{% url 'client_hotel_detail' offer.hotel_id %}">{{ offer.hotel.name }}</a>, {{ offer.hotel.city }} · publiée le {{ offer.created_at|date:"j F Y" }}</p>
+    <section class="hd-sec"><h2>Le poste</h2><p class="lead-text">{{ offer.description|linebreaksbr }}</p></section>
+    {% if offer.requirements %}<section class="hd-sec"><h2>Profil recherché</h2><p class="lead-text">{{ offer.requirements|linebreaksbr }}</p></section>{% endif %}
+    {% if others %}<section class="hd-sec"><h2>Autres offres de cet hôtel</h2><div class="job-grid">{% for o in others %}{% include 'recruit/_offer_card.html' %}{% endfor %}</div></section>{% endif %}
+  </div>
+  <aside class="hd-aside"><div class="book-box">
+    <dl class="facts">
+      <dt>Contrat</dt><dd>{{ offer.get_contract_type_display }}</dd>
+      {% if offer.salary_min or offer.salary_max %}<dt>Salaire</dt><dd>{% if offer.salary_min %}{{ offer.salary_min|tnd:0 }}{% endif %}{% if offer.salary_min and offer.salary_max %} – {% endif %}{% if offer.salary_max %}{{ offer.salary_max|tnd:0 }}{% endif %} brut / mois</dd>{% endif %}
+      <dt>Postes</dt><dd>{{ offer.positions }}</dd>
+      {% if offer.start_date %}<dt>Prise de poste</dt><dd>{{ offer.start_date|date:"j F Y" }}</dd>{% endif %}
+      {% if offer.deadline %}<dt>Date limite</dt><dd>{{ offer.deadline|date:"j F Y" }}</dd>{% endif %}
+    </dl>
+    {% if managing %}<a class="btn btn-outline-secondary w-100" href="{% url 'recruit_offer' offer.pk %}">Voir les candidatures</a>
+    {% elif can_apply %}<form method="post">{% csrf_token %}
+      <label class="form-label" for="{{ form.cover_letter.id_for_label }}">Votre message (facultatif)</label>{{ form.cover_letter }}
+      <button class="btn btn-primary btn-lg w-100 mt-3"><i class="bi bi-send"></i>Postuler</button>
+      <p class="form-text mb-0 mt-2">Le recruteur verra votre profil et votre CV. <a href="{% url 'my_profile' %}">Vérifier mon profil</a></p></form>
+    {% elif not user.is_authenticated %}<a class="btn btn-primary btn-lg w-100" href="{% url 'signup_pro' %}">Créer mon compte pour postuler</a>
+      <p class="form-text mb-0">Déjà inscrit ? <a href="{% url 'login' %}?next={{ request.path|urlencode }}">Se connecter</a></p>
+    {% else %}<div class="alert alert-info mb-0">{{ why }}</div>{% endif %}
+  </div></aside>
+</div>
+{% endblock %}

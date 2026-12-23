@@ -1,0 +1,25 @@
+{% extends 'account/_auth.html' %}
+{% block title %}Inscrire mon hôtel · {{ HOTEL_NAME }}{% endblock %}
+{% block auth %}
+<h1>Inscrire mon hôtel</h1>
+<p class="intro">Rejoignez le groupe : présentez votre hôtel, ses chambres et ses photos. Nous vérifions chaque hôtel avant sa mise en ligne.</p>
+<ol class="steps-mini">
+  <li><b>Votre compte</b> de propriétaire</li>
+  <li><b>Votre hôtel</b> : informations, chambres, photos, prix</li>
+  <li><b>La vérification</b> : position sur la carte et justificatifs (registre de commerce, licence)</li>
+  <li><b>La validation</b> par notre équipe, puis l'hôtel est en ligne et peut recruter</li>
+</ol>
+<form method="post" novalidate>{% csrf_token %}
+  {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors.0 }}</div>{% endif %}
+  <div class="row g-3">
+    {% for f in form %}
+    <div class="{% if f.name == 'prenom' or f.name == 'nom' or f.name == 'cin' or f.name == 'telephone' %}col-sm-6{% else %}col-12{% endif %}">
+      <label class="form-label" for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f }}
+      {% for e in f.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+    </div>
+    {% endfor %}
+  </div>
+  <button class="btn btn-primary btn-lg w-100 mt-4">Créer mon compte et présenter mon hôtel</button>
+</form>
+<div class="alt">Déjà un compte ? <a href="{% url 'login' %}">Se connecter</a></div>
+{% endblock %}

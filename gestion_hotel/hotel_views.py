@@ -99,6 +99,8 @@ def _step1(request, hotel):
         obj = form.save(commit=False)
         if not obj.owner_id:
             obj.owner = request.user
+            # un propriétaire doit faire vérifier son hôtel ; le super-administrateur est vérifié d'office
+            obj.status = Hotel.APPROVED if request.user.is_superuser else Hotel.DRAFT
         obj.completed_step = max(obj.completed_step or 0, 1)
         obj.save()
         if obj.is_complete:
@@ -151,6 +153,10 @@ def _step3(request, hotel):
             plans.save()
         s = 's' if n_rooms > 1 else ''
         messages.success(request, f'Hôtel « {hotel.name} » créé : {n_rooms} chambre{s} générée{s}.')
+        if hotel.status != Hotel.APPROVED:
+            messages.info(request, 'Dernière étape : ajoutez la position et une pièce justificative, puis envoyez '
+                                   'l\'hôtel au super-administrateur pour validation.')
+            return redirect('hotel_verify', pk=hotel.pk)
         return redirect('hotel_detail', pk=hotel.pk)
 
     for f in [form, *services.forms, *plans.forms, services.empty_form, plans.empty_form]:

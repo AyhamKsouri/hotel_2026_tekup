@@ -2,7 +2,7 @@
 {% block heading %}Ressources humaines{% endblock %}
 {% block subheading %}{% now "l j F Y" %} · {{ user.hotel.name }}{% endblock %}
 {% block actions %}<a class="btn btn-outline-secondary" href="{% url 'rh_payroll' %}"><i class="bi bi-wallet2"></i>Paie du mois</a>
-<a class="btn btn-primary" href="{% url 'rh_employee_add' %}"><i class="bi bi-person-plus"></i>Nouvel employé</a>{% endblock %}
+<a class="btn btn-primary" href="{% url 'recruit_offers' %}"><i class="bi bi-person-plus"></i>Recruter</a>{% endblock %}
 {% block main %}
 <div class="row g-3">
   <div class="col-lg-6"><div class="card card-clean h-100"><div class="card-body">

@@ -12,7 +12,7 @@
     <div class="who" style="--role-color:var(--role-{{ user.role }})">
       <div class="role">{{ user.role_label }}</div>
       {% if user.is_hotel_staff %}
-        <div class="place{% if not user.hotel %} missing{% endif %}">{% if user.hotel %}{{ user.hotel.name }}{% else %}Aucun hôtel assigné{% endif %}</div>
+        <div class="place">{% if user.hotel %}{{ user.hotel.name }}{% else %}À la recherche d'un poste{% endif %}</div>
       {% elif user.is_superuser %}<div class="place">Tous les hôtels du groupe</div>
       {% else %}{% with n=user.hotels.count %}<div class="place">{{ n }} hôtel{{ n|pluralize }} dirigé{{ n|pluralize }}</div>{% endwith %}{% endif %}
     </div>
@@ -20,7 +20,7 @@
       {% for section, items in nav_sections %}
         {% if section %}<div class="nav-sec">{{ section }}</div>{% endif %}
         {% for label, name, icon in items %}
-          <a class="side-link{% if request.resolver_match.url_name == name %} active{% endif %}" href="{% url name %}"{% if request.resolver_match.url_name == name %} aria-current="page"{% endif %}><i class="bi {{ icon }}"></i>{{ label }}</a>
+          <a class="side-link{% if request.resolver_match.url_name == name %} active{% endif %}" href="{% url name %}"{% if request.resolver_match.url_name == name %} aria-current="page"{% endif %}><i class="bi {{ icon }}"></i>{{ label }}{% with n=nav_counts|get_item:name %}{% if n %}<span class="count">{{ n }}</span>{% endif %}{% endwith %}</a>
         {% endfor %}
       {% endfor %}
     </nav>

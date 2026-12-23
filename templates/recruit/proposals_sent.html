@@ -1,0 +1,17 @@
+{% extends 'base.html' %}{% block title %}Propositions envoyées{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Propositions envoyées</h1><p>Le candidat répond avant la date indiquée ; vous êtes prévenu de sa réponse.</p></div></div>
+<div class="card card-clean"><div class="table-responsive">
+{% if page.object_list %}<table class="table align-middle mb-0"><thead><tr><th>Candidat</th><th>Poste</th><th class="text-end">Salaire brut</th><th>Réponse avant</th><th>Statut</th><th></th></tr></thead><tbody>
+{% for p in page.object_list %}<tr>
+  <td><a class="person" href="{% url 'recruit_candidate' p.candidate_id %}"><span class="avatar role-{{ p.role }}">{{ p.candidate|initials }}</span><span><b>{{ p.candidate.full_name }}</b><small>{{ p.role_label }}</small></span></a></td>
+  <td>{{ p.position }}<div class="small text-secondary">{{ p.hotel.name }} · {{ p.get_contract_type_display }}</div></td>
+  <td class="text-end num">{{ p.base_salary|tnd:0 }}</td>
+  <td>{{ p.expires_on|date:"d/m/Y" }}{% if p.status == 'pending' and p.expires_on < today %} <span class="status bad">expirée</span>{% endif %}</td>
+  <td><span class="status {% if p.status == 'accepted' %}ok{% elif p.status == 'pending' %}warn{% else %}bad{% endif %}">{{ p.get_status_display }}</span></td>
+  <td class="text-end">{% if p.status == 'pending' %}<form method="post" action="{% url 'recruit_proposal_cancel' p.pk %}">{% csrf_token %}<button class="btn btn-sm btn-link text-danger">Annuler</button></form>{% endif %}</td>
+</tr>{% endfor %}</tbody></table>
+{% else %}<div class="empty"><i class="bi bi-envelope-paper"></i>Aucune proposition envoyée. Ouvrez un <a href="{% url 'recruit_talent' %}">profil de candidat</a> pour proposer un poste.</div>{% endif %}
+</div></div>
+{% include 'includes/pager.html' %}
+{% endblock %}

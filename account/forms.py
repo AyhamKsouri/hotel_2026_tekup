@@ -49,6 +49,43 @@ class SignupForm(PasswordPairMixin, forms.ModelForm):
         return user
 
 
+PROFESSION_CHOICES = [('receptionist', 'Réceptionniste'), ('chef', 'Chef cuisinier / cuisine'),
+                      ('cleaner', 'Agent de ménage / gouvernante'), ('rh', 'Ressources humaines')]
+
+
+class StaffSignupForm(SignupForm):
+    """Inscription d'un professionnel de l'hôtellerie. Le métier choisi n'ouvre AUCUN accès : sans hôtel,
+    le compte ne voit que les offres d'emploi, jusqu'à ce qu'un hôtel l'embauche."""
+    profession = forms.ChoiceField(label='Votre métier', choices=PROFESSION_CHOICES, widget=forms.RadioSelect)
+    city = forms.CharField(label='Ville', max_length=80, required=False)
+
+    field_order = ['profession', 'prenom', 'nom', 'cin', 'telephone', 'email', 'city', 'password1', 'password2']
+
+    def save(self, commit=True):
+        user = super().save(commit=False)
+        user.role = self.cleaned_data['profession']
+        user.hotel = None
+        user.is_staff = user.is_superuser = False
+        if commit:
+            user.save()
+            from gestion_rh.models import StaffProfile
+            StaffProfile.objects.create(user=user, city=self.cleaned_data.get('city', ''))
+        return user
+
+
+class OwnerSignupForm(SignupForm):
+    """Inscription d'un propriétaire : il crée ensuite son hôtel, qui reste invisible tant que le
+    super-administrateur ne l'a pas validé."""
+
+    def save(self, commit=True):
+        user = super().save(commit=False)
+        user.role = ROLE_ADMIN
+        user.is_staff = user.is_superuser = False      # aucun accès à /django-admin/
+        if commit:
+            user.save()
+        return user
+
+
 class ProfileForm(forms.ModelForm):
     """« Mon compte » : nom et téléphone. E-mail et CIN servent à la connexion : non modifiables ici."""
     class Meta:
